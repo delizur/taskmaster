@@ -1,12 +1,23 @@
 import type { PostgrestError, RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { toDateString } from '../domain/dates';
-import type { Cycle } from '../domain/recurrence';
+import type { OptionalCycle } from '../domain/recurrence';
 import { normalizeSubtask } from '../domain/subtasks';
 import type { TaskSchedule } from '../domain/tasks';
-import type { Category, Completion, DateString, IntervalUnit, Subtask, Task } from '../domain/types';
+import type {
+  Category,
+  CategoryKind,
+  Completion,
+  DateString,
+  IntervalUnit,
+  ListItem,
+  Schedule,
+  Subtask,
+  Task,
+} from '../domain/types';
 import {
   RepositoryError,
   type ChangeListener,
+  type ListItemChanges,
   type NewTask,
   type Repository,
   type TableName,
@@ -17,6 +28,7 @@ interface CategoryRow {
   id: string;
   name: string;
   position: number;
+  kind: CategoryKind;
 }
 
 interface TaskRow {
@@ -24,11 +36,14 @@ interface TaskRow {
   category_id: string;
   name: string;
   notes: string | null;
-  interval_every: number;
-  interval_unit: IntervalUnit;
-  cycle_start: string;
-  due_date: string;
+  interval_every: number | null;
+  interval_unit: IntervalUnit | null;
+  schedule: Schedule;
+  anchor_date: string | null;
+  cycle_start: string | null;
+  due_date: string | null;
   subtasks: unknown;
+  finished: boolean;
 }
 
 interface CompletionRow {
@@ -39,14 +54,56 @@ interface CompletionRow {
   created_at: string;
 }
 
-const CATEGORY_COLUMNS = 'id, name, position';
+const CATEGORY_COLUMNS = 'id, name, position, kind';
+const LIST_ITEM_COLUMNS =
+  'id, category_id, name, note, needed, added_at, bought_at, last_bought_on, usual_gap_days, learned_gap_days, snoozed_until';
 const COMPLETION_COLUMNS = 'id, task_id, completed_on, due_on, created_at';
 const TASK_COLUMNS =
-  'id, category_id, name, notes, interval_every, interval_unit, cycle_start, due_date, subtasks';
-const SYNCED_TABLES: readonly TableName[] = ['categories', 'tasks', 'completions'];
+  'id, category_id, name, notes, interval_every, interval_unit, schedule, anchor_date, cycle_start, due_date, subtasks, finished';
+const SYNCED_TABLES: readonly TableName[] = ['categories', 'tasks', 'completions', 'list_items'];
 
 function toCategory(row: CategoryRow): Category {
-  return { id: row.id, name: row.name, position: row.position };
+  return { id: row.id, name: row.name, position: row.position, kind: row.kind };
+}
+
+interface ListItemRow {
+  id: string;
+  category_id: string;
+  name: string;
+  note: string | null;
+  needed: boolean;
+  added_at: string;
+  bought_at: string | null;
+  last_bought_on: string | null;
+  usual_gap_days: number | null;
+  learned_gap_days: number | null;
+  snoozed_until: string | null;
+}
+
+function toListItem(row: ListItemRow): ListItem {
+  return {
+    id: row.id,
+    categoryId: row.category_id,
+    name: row.name,
+    note: row.note,
+    needed: row.needed,
+    addedAt: row.added_at,
+    tickedOffOn: row.bought_at === null ? null : toDateString(new Date(row.bought_at)),
+    lastBoughtOn: row.last_bought_on,
+    usualGapDays: row.usual_gap_days,
+    learnedGapDays: row.learned_gap_days,
+    snoozedUntil: row.snoozed_until,
+  };
+}
+
+function toListItemRow(changes: ListItemChanges): Partial<ListItemRow> {
+  const row: Partial<ListItemRow> = {};
+  if (changes.name !== undefined) row.name = changes.name;
+  if (changes.note !== undefined) row.note = changes.note;
+  if (changes.needed !== undefined) row.needed = changes.needed;
+  if (changes.usualGapDays !== undefined) row.usual_gap_days = changes.usualGapDays;
+  if (changes.snoozedUntil !== undefined) row.snoozed_until = changes.snoozedUntil;
+  return row;
 }
 
 /** Subtasks are stored as JSON, so check their shape rather than trusting it. */
@@ -73,10 +130,16 @@ function toTask(row: TaskRow): Task {
     categoryId: row.category_id,
     name: row.name,
     notes: row.notes,
-    interval: { every: row.interval_every, unit: row.interval_unit },
+    interval:
+      row.interval_every !== null && row.interval_unit !== null
+        ? { every: row.interval_every, unit: row.interval_unit }
+        : null,
+    schedule: row.schedule,
+    anchorDate: row.anchor_date,
     cycleStart: row.cycle_start,
     dueDate: row.due_date,
     subtasks: toSubtasks(row.subtasks),
+    finished: row.finished,
   };
 }
 
@@ -95,9 +158,11 @@ function toTaskRow(changes: TaskChanges): Partial<TaskRow> {
   if (changes.name !== undefined) row.name = changes.name;
   if (changes.notes !== undefined) row.notes = changes.notes;
   if (changes.interval !== undefined) {
-    row.interval_every = changes.interval.every;
-    row.interval_unit = changes.interval.unit;
+    row.interval_every = changes.interval?.every ?? null;
+    row.interval_unit = changes.interval?.unit ?? null;
   }
+  if (changes.schedule !== undefined) row.schedule = changes.schedule;
+  if (changes.anchorDate !== undefined) row.anchor_date = changes.anchorDate;
   if (changes.cycleStart !== undefined) row.cycle_start = changes.cycleStart;
   if (changes.dueDate !== undefined) row.due_date = changes.dueDate;
   if (changes.subtasks !== undefined) row.subtasks = changes.subtasks;
@@ -105,14 +170,19 @@ function toTaskRow(changes: TaskChanges): Partial<TaskRow> {
 }
 
 function toRepositoryError(error: PostgrestError, action: string): RepositoryError {
-  // 23505 = unique_violation; the only unique user-entered value is a category name
+  // 23505 = unique_violation: a category name, or an item name within a list
   if (error.code === '23505') {
-    return new RepositoryError('You already have a category with that name.');
+    return new RepositoryError(
+      action === 'save the item'
+        ? 'There’s already an item with that name on this list.'
+        : 'You already have a category with that name.',
+    );
   }
   // P0001 = raised by our database functions, with a message meant for the user
   if (error.code === 'P0001') return new RepositoryError(error.message);
-  // PGRST202 = function not found: a migration hasn't been run on this Supabase project
-  if (error.code === 'PGRST202') {
+  // A function (PGRST202) or column (42703, PGRST204) the app expects doesn't exist:
+  // a migration hasn't been run on this Supabase project.
+  if (error.code === 'PGRST202' || error.code === 'PGRST204' || error.code === '42703') {
     return new RepositoryError(
       'The database needs updating: run the newest file in supabase/migrations in the Supabase SQL Editor.',
     );
@@ -146,10 +216,10 @@ export class SupabaseRepository implements Repository {
     return (data as CategoryRow[]).map(toCategory);
   }
 
-  async createCategory(name: string, position: number): Promise<Category> {
+  async createCategory(name: string, position: number, kind: CategoryKind): Promise<Category> {
     const { data, error } = await this.client
       .from('categories')
-      .insert({ name, position })
+      .insert({ name, position, kind })
       .select(CATEGORY_COLUMNS)
       .single();
     if (error) throw toRepositoryError(error, 'add the category');
@@ -163,19 +233,26 @@ export class SupabaseRepository implements Repository {
     this.emit('categories');
   }
 
+  async reorderCategories(ids: readonly string[]): Promise<void> {
+    const { error } = await this.client.rpc('reorder_categories', { p_ids: ids });
+    if (error) throw toRepositoryError(error, 'reorder the tabs');
+    this.emit('categories');
+  }
+
   async deleteCategory(id: string): Promise<void> {
     const { error } = await this.client.from('categories').delete().eq('id', id);
     if (error) throw toRepositoryError(error, 'delete the category');
     this.emit('categories');
     this.emit('tasks');
+    this.emit('list_items');
   }
 
-  async countTasksInCategory(id: string): Promise<number> {
+  async countInCategory(category: Category): Promise<number> {
     const { count, error } = await this.client
-      .from('tasks')
+      .from(category.kind === 'list' ? 'list_items' : 'tasks')
       .select('id', { count: 'exact', head: true })
-      .eq('category_id', id);
-    if (error) throw toRepositoryError(error, 'count the category’s tasks');
+      .eq('category_id', category.id);
+    if (error) throw toRepositoryError(error, 'count what’s in the category');
     return count ?? 0;
   }
 
@@ -220,6 +297,7 @@ export class SupabaseRepository implements Repository {
       p_cycle_start: next.cycleStart,
       p_due_date: next.dueDate,
       p_subtasks: next.subtasks,
+      p_finished: next.finished,
     });
     if (error) throw toRepositoryError(error, 'complete the task');
     this.emit('tasks');
@@ -238,8 +316,10 @@ export class SupabaseRepository implements Repository {
     const { data, error } = await this.client
       .from('completions')
       .select(COMPLETION_COLUMNS)
-      .gte('completed_on', range.from)
-      .lte('completed_on', range.to)
+      .or(
+        `and(completed_on.gte.${range.from},completed_on.lte.${range.to}),` +
+          `and(due_on.gte.${range.from},due_on.lte.${range.to})`,
+      )
       .order('created_at', { ascending: false });
     if (error) throw toRepositoryError(error, 'load completed tasks');
     return (data as CompletionRow[]).map(toCompletion);
@@ -255,7 +335,11 @@ export class SupabaseRepository implements Repository {
     return (data as CompletionRow[]).map(toCompletion);
   }
 
-  async setCompletionDate(completionId: string, completedOn: DateString, next: Cycle): Promise<void> {
+  async setCompletionDate(
+    completionId: string,
+    completedOn: DateString,
+    next: OptionalCycle,
+  ): Promise<void> {
     const { error } = await this.client.rpc('set_completion_date', {
       p_completion_id: completionId,
       p_completed_on: completedOn,
@@ -265,6 +349,46 @@ export class SupabaseRepository implements Repository {
     if (error) throw toRepositoryError(error, 'change the date');
     this.emit('tasks');
     this.emit('completions');
+  }
+
+  // Lists ----------------------------------------------------------------------
+
+  async listItems(filter: { categoryId?: string } = {}): Promise<ListItem[]> {
+    let query = this.client.from('list_items').select(LIST_ITEM_COLUMNS);
+    if (filter.categoryId) query = query.eq('category_id', filter.categoryId);
+    const { data, error } = await query;
+    if (error) throw toRepositoryError(error, 'load your list');
+    return (data as ListItemRow[]).map(toListItem);
+  }
+
+  async addListItem(categoryId: string, name: string): Promise<void> {
+    const { error } = await this.client.rpc('add_list_item', { p_category_id: categoryId, p_name: name });
+    if (error) throw toRepositoryError(error, 'add the item');
+    this.emit('list_items');
+  }
+
+  async updateListItem(id: string, changes: ListItemChanges): Promise<void> {
+    const { error } = await this.client.from('list_items').update(toListItemRow(changes)).eq('id', id);
+    if (error) throw toRepositoryError(error, 'save the item');
+    this.emit('list_items');
+  }
+
+  async deleteListItem(id: string): Promise<void> {
+    const { error } = await this.client.from('list_items').delete().eq('id', id);
+    if (error) throw toRepositoryError(error, 'forget the item');
+    this.emit('list_items');
+  }
+
+  async buyListItem(id: string, boughtOn: DateString): Promise<void> {
+    const { error } = await this.client.rpc('buy_list_item', { p_item_id: id, p_bought_on: boughtOn });
+    if (error) throw toRepositoryError(error, 'tick off the item');
+    this.emit('list_items');
+  }
+
+  async undoPurchase(id: string): Promise<void> {
+    const { error } = await this.client.rpc('undo_purchase', { p_item_id: id });
+    if (error) throw toRepositoryError(error, 'undo');
+    this.emit('list_items');
   }
 
   // Live updates ---------------------------------------------------------------

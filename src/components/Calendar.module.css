@@ -1,0 +1,391 @@
+/* Colors of tasks on the calendar: urgency while due, otherwise their kind. */
+.green {
+  --tone: var(--color-urgency-green);
+}
+.yellow {
+  --tone: var(--color-urgency-yellow);
+}
+.orange {
+  --tone: var(--color-urgency-orange);
+}
+.red {
+  --tone: var(--color-urgency-red);
+}
+.upcoming,
+.estimated {
+  --tone: var(--color-upcoming);
+}
+.done {
+  --tone: var(--color-urgency-green);
+}
+.missed {
+  --tone: var(--color-border-strong);
+}
+
+/* A task on a day: its name with a colored edge. Opens the task. */
+.chip {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 1px var(--space-1) 1px 6px;
+  border: none;
+  border-left: 3px solid var(--tone);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone) 14%, white);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chip:hover {
+  filter: brightness(0.95);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 60%, transparent);
+}
+
+/* a whole day, behind its tasks: opens the day */
+.cellButton {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.cellButton:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.chipName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip.estimated {
+  border-left-style: dashed;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.chip.upcoming {
+  background: color-mix(in srgb, var(--tone) 12%, white);
+}
+
+.chip.done .chipName,
+.chip.missed .chipName {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+
+.chip.missed {
+  background: var(--color-hover);
+}
+
+/* Month ----------------------------------------------------------------------------- */
+
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.weekday {
+  padding: var(--space-1) var(--space-2);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 96px;
+  padding: var(--space-1);
+  border: none;
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.cell:has(.cellButton:hover) {
+  background: var(--color-hover);
+}
+
+.cell.otherMonth {
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.dayNumber {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* labels inside a day let clicks through to it */
+.dayNumber,
+.more,
+.dots,
+.nothing,
+.weekDayHeading {
+  pointer-events: none;
+}
+
+.today .dayNumber {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: white;
+}
+
+.cell .dayNumber {
+  align-self: flex-start;
+  padding: 0 2px;
+}
+
+.chips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.more {
+  padding-left: 6px;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+/* on phones, dots stand in for the chips */
+.dots {
+  display: none;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 0 2px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--tone);
+}
+
+.dot.estimated {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--tone);
+}
+
+@media (max-width: 720px) {
+  .cell {
+    min-height: 52px;
+    align-items: center;
+  }
+
+  .cell .dayNumber {
+    align-self: center;
+  }
+
+  .chips {
+    display: none;
+  }
+
+  .dots {
+    display: flex;
+    justify-content: center;
+  }
+
+  .weekday {
+    padding: var(--space-1) 0;
+    text-align: center;
+  }
+}
+
+/* Week ------------------------------------------------------------------------------ */
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.weekDay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 160px;
+  padding: var(--space-2) var(--space-1);
+}
+
+.weekDay + .weekDay {
+  border-left: 1px solid var(--color-border);
+}
+
+.weekDayHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.weekDay:has(.cellButton:hover) {
+  background: var(--color-hover);
+}
+
+.weekDayHeading .dayNumber {
+  color: var(--color-text);
+}
+
+.today .weekDayHeading .dayNumber {
+  color: white;
+}
+
+.weekEntries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nothing {
+  padding: 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 720px) {
+  .week {
+    grid-template-columns: 1fr;
+  }
+
+  .weekDay {
+    flex-direction: row;
+    align-items: flex-start;
+    min-height: 0;
+    padding: var(--space-2);
+  }
+
+  .weekDay + .weekDay {
+    border-left: none;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .weekDayHeading {
+    flex-shrink: 0;
+    width: 4.5rem;
+  }
+
+  .weekEntries,
+  .nothing {
+    flex: 1;
+    min-width: 0;
+    padding-top: 3px;
+  }
+
+  .weekEntries .chip {
+    font-size: 0.85rem;
+  }
+}
+
+/* Day ------------------------------------------------------------------------------- */
+
+.agenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* a later repeat or a missed date: lighter than a task card */
+.later {
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-left: 5px solid var(--tone);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.later.missed {
+  background: var(--color-hover);
+}
+
+.later.upcoming:not(.estimated) {
+  border-style: solid;
+}
+
+.laterTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.laterTitle h3 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.missed .laterTitle h3 {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.laterMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.category {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-hover);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.status {
+  font-weight: 600;
+  color: var(--color-text);
+}

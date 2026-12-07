@@ -71,6 +71,7 @@ test('a completion date before the previous completion is rejected', async ({
       p_cycle_start: next.cycleStart,
       p_due_date: next.dueDate,
       p_subtasks: [],
+      p_finished: false,
     });
     expect(error).toBeNull();
   }

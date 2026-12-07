@@ -38,7 +38,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={show}>
       {children}
-      <div className={styles.region} role="status" aria-live="polite">
+      <div className={styles.region} role="status" aria-live="polite" aria-label="Notifications">
         {toast && (
           <div key={toast.key} className={`${styles.toast} ${toast.tone === 'error' ? styles.error : ''}`}>
             <span>{toast.message}</span>

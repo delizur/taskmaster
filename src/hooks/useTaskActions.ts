@@ -20,7 +20,10 @@ export function useTaskActions() {
       try {
         const completionId = await repository.completeTask(task.id, today, next);
         toast({
-          message: `“${task.name}” done. Next due ${formatShortDate(next.dueDate, today)}.`,
+          message:
+            next.finished || next.dueDate === null
+              ? `“${task.name}” done.`
+              : `“${task.name}” done. Next due ${formatShortDate(next.dueDate, today)}.`,
           action: { label: 'Undo', run: () => repository.undoCompletion(completionId) },
         });
         return true;

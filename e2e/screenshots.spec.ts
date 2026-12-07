@@ -9,7 +9,7 @@ const VIEWPORTS = {
   desktop: { width: 1280, height: 860 },
 };
 
-test('capture every screen', async ({ page, browser, category, seedTask }) => {
+test('capture every screen', async ({ page, browser, category, list, seedTask, seedItem, seedCompletion }) => {
   test.setTimeout(120_000);
   const weekly = { every: 1, unit: 'week' } as const;
   await seedTask({ name: 'Take out recycling', interval: weekly, dueDate: daysFromToday(-2) });
@@ -39,9 +39,38 @@ test('capture every screen', async ({ page, browser, category, seedTask }) => {
     ],
   });
   await seedTask({ name: 'Water plants', interval: { every: 3, unit: 'day' }, dueDate: daysFromToday(0) });
+  // on fixed dates since 10 days ago: done for the first, then one missed
+  const bins = await seedTask({
+    name: 'Bins out',
+    interval: weekly,
+    schedule: 'fixed',
+    anchorDate: daysFromToday(-10),
+    dueDate: daysFromToday(4),
+  });
+  await seedCompletion({ taskId: bins, completedOn: daysFromToday(-10) });
+  await seedTask({ name: 'Fix leaky tap', interval: null, dueDate: null });
+
+  // a shopping list: two items on it, two suggested, one bought today, one remembered
+  await seedItem({ name: 'Eggs' });
+  await seedItem({ name: 'Bread', note: 'Sourdough, sliced' });
+  await seedItem({ name: 'Milk', needed: false, lastBoughtOn: daysFromToday(-8), usualGapDays: 7 });
+  await seedItem({ name: 'Coffee beans', needed: false, lastBoughtOn: daysFromToday(-15), usualGapDays: 14 });
+  await seedItem({ name: 'Butter', needed: false, lastBoughtOn: daysFromToday(0) });
+  await seedItem({ name: 'Batteries', needed: false, lastBoughtOn: daysFromToday(-60) });
+  // and a big shop planned every week, on fixed dates
+  await seedTask({
+    name: 'Big shop',
+    categoryId: list.id,
+    interval: weekly,
+    schedule: 'fixed',
+    dueDate: daysFromToday(2),
+  });
 
   await page.goto(`/chores/${category.id}`);
+  // wait for the save itself before navigating away, or it gets cancelled
+  const completed = page.waitForResponse((r) => r.url().includes('/rpc/complete_task') && r.ok());
   await page.getByRole('button', { name: 'Mark “Water plants” done' }).click();
+  await completed;
   await expect(page.getByRole('region', { name: /Completed/ })).toBeVisible();
 
   for (const [label, viewport] of Object.entries(VIEWPORTS)) {
@@ -52,6 +81,21 @@ test('capture every screen', async ({ page, browser, category, seedTask }) => {
     await page.goto(`/chores/${category.id}`);
     await expect(page.getByRole('heading', { name: 'Vacuum' })).toBeVisible();
     await shot('chores');
+
+    // a tab being dragged (then dropped back with Escape, so nothing changes)
+    const tab = page.getByRole('navigation', { name: 'Categories' }).getByRole('link').first();
+    const box = await tab.boundingBox();
+    if (box) {
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 5 });
+      await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 5 });
+      await shot('tab-drag', false);
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      // dnd-kit ignores clicks for a moment after a drag
+      await page.waitForTimeout(100);
+    }
 
     // the same list with Vacuum's steps expanded, then collapsed again for the next size
     const stepsToggle = page.getByRole('button', { name: '1/3 steps' });
@@ -86,6 +130,10 @@ test('capture every screen', async ({ page, browser, category, seedTask }) => {
     await page.getByRole('button', { name: '+ Add task' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await shot('new-task', false);
+    await page.getByRole('dialog').getByLabel('Count from').selectOption('fixed');
+    await shot('new-task-fixed', false);
+    await page.getByRole('dialog').getByLabel('One-off').check();
+    await shot('new-task-one-off', false);
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByRole('region', { name: /Completed/ }).getByRole('button', { name: /^Done today/ }).click();
@@ -94,19 +142,41 @@ test('capture every screen', async ({ page, browser, category, seedTask }) => {
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByRole('button', { name: 'Mark “Clean bathroom” done' }).click();
-    await expect(page.getByRole('status')).toContainText('done');
+    await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('done');
     await shot('toast', false);
     // wait for the undo request itself before navigating away, or it gets cancelled
     const undone = page.waitForResponse((r) => r.url().includes('/rpc/undo_completion') && r.ok());
-    await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('status', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).click();
     await undone;
+
+    await page.goto(`/chores/${list.id}`);
+    await expect(page.getByRole('region', { name: /^Probably time again/ })).toBeVisible();
+    await shot('list');
+    await page.getByRole('button', { name: 'Edit “Bread”' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await shot('list-item', false);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Plan a shop' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await shot('plan-shop', false);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: '+ Add', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('Shopping list').check();
+    await shot('new-category-list', false);
+    await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Take out recycling' })).toBeVisible();
     await shot('home');
     await page.goto('/calendar');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: /, [0-9]+ tasks?$/ }).first()).toBeVisible();
     await shot('calendar');
+    await page.goto('/calendar?view=week');
+    await expect(page.getByText('Take out recycling').first()).toBeVisible();
+    await shot('calendar-week');
+    await page.goto(`/calendar?view=day&date=${daysFromToday(-3)}`);
+    await expect(page.getByText('Nothing was done for this date')).toBeVisible();
+    await shot('calendar-day-missed');
 
     // the sign-in page, in a context that isn't signed in
     const signedOut = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport });

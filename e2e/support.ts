@@ -1,8 +1,8 @@
 import { test as base, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { firstCycle } from '../src/domain/recurrence';
+import { firstCycle, oneOffCycle } from '../src/domain/recurrence';
 import { toDateString } from '../src/domain/dates';
-import type { Interval, Subtask } from '../src/domain/types';
+import type { Interval, Schedule, Subtask } from '../src/domain/types';
 
 /** Every category the tests create starts with this, so leftovers are easy to spot and remove. */
 export const TEST_PREFIX = 'E2E';
@@ -46,18 +46,38 @@ export interface SeedTask {
   name: string;
   /** Defaults to the test's `category`. */
   categoryId?: string;
-  interval: Interval;
-  dueDate: string;
+  /** null for a one-off */
+  interval: Interval | null;
+  /** Defaults to 'after_done'. A fixed schedule is anchored on `dueDate` unless `anchorDate` is given. */
+  schedule?: Schedule;
+  anchorDate?: string;
+  /** null only for a one-off without a due date */
+  dueDate: string | null;
   subtasks?: Subtask[];
   notes?: string;
+}
+
+export interface SeedItem {
+  name: string;
+  note?: string;
+  /** On the list now; defaults to true. */
+  needed?: boolean;
+  lastBoughtOn?: string;
+  usualGapDays?: number;
 }
 
 export const test = base.extend<
   {
     /** A fresh category, deleted (with its tasks) after the test. */
     category: TestCategory;
+    /** A fresh shopping list (a list tab), deleted (with its items) after the test. */
+    list: TestCategory;
+    /** Adds an item directly in the database, to `list`. Returns its id. */
+    seedItem: (item: SeedItem) => Promise<string>;
     /** Adds a task directly in the database, to `category` unless another is given. */
     seedTask: (task: SeedTask) => Promise<string>;
+    /** Records a past completion of a task directly in the database (it can't be undone in the app). */
+    seedCompletion: (completion: { taskId: string; completedOn: string; dueOn?: string }) => Promise<void>;
     /** Creates another category, deleted (with its tasks) after the test. */
     extraCategory: (label: string) => Promise<TestCategory>;
   },
@@ -81,24 +101,73 @@ export const test = base.extend<
     await db.from('categories').delete().eq('id', data.id);
   },
 
+  list: async ({ db }, provide, testInfo) => {
+    const name = `${TEST_PREFIX} ${testInfo.title.slice(0, 20)} ${Date.now().toString(36)}`;
+    const { data, error } = await db
+      .from('categories')
+      .insert({ name, position: 1000, kind: 'list' })
+      .select('id, name')
+      .single();
+    if (error) throw new Error(`Couldn't create a test list: ${error.message}`);
+    await provide(data as TestCategory);
+    await db.from('categories').delete().eq('id', data.id);
+  },
+
+  seedItem: async ({ db, list }, provide) => {
+    await provide(async (item) => {
+      const { data, error } = await db
+        .from('list_items')
+        .insert({
+          category_id: list.id,
+          name: item.name,
+          note: item.note ?? null,
+          needed: item.needed ?? true,
+          last_bought_on: item.lastBoughtOn ?? null,
+          // ticked off on the day it was last bought
+          bought_at: item.lastBoughtOn ? `${item.lastBoughtOn}T12:00:00` : null,
+          usual_gap_days: item.usualGapDays ?? null,
+        })
+        .select('id')
+        .single();
+      if (error) throw new Error(`Couldn't create a test item: ${error.message}`);
+      return (data as { id: string }).id;
+    });
+  },
+
   seedTask: async ({ db, category }, provide) => {
     await provide(async (task) => {
+      const schedule = task.schedule ?? 'after_done';
+      const cycle =
+        task.interval && task.dueDate
+          ? firstCycle(task.dueDate, task.interval)
+          : oneOffCycle(task.dueDate, daysFromToday(0));
       const { data, error } = await db
         .from('tasks')
         .insert({
           category_id: task.categoryId ?? category.id,
           name: task.name,
           notes: task.notes ?? null,
-          interval_every: task.interval.every,
-          interval_unit: task.interval.unit,
-          cycle_start: firstCycle(task.dueDate, task.interval).cycleStart,
-          due_date: task.dueDate,
+          interval_every: task.interval?.every ?? null,
+          interval_unit: task.interval?.unit ?? null,
+          schedule,
+          anchor_date: schedule === 'fixed' ? (task.anchorDate ?? task.dueDate) : null,
+          cycle_start: cycle.cycleStart,
+          due_date: cycle.dueDate,
           subtasks: task.subtasks ?? [],
         })
         .select('id')
         .single();
       if (error) throw new Error(`Couldn't create a test task: ${error.message}`);
       return (data as { id: string }).id;
+    });
+  },
+
+  seedCompletion: async ({ db }, provide) => {
+    await provide(async ({ taskId, completedOn, dueOn }) => {
+      const { error } = await db
+        .from('completions')
+        .insert({ task_id: taskId, completed_on: completedOn, due_on: dueOn ?? completedOn });
+      if (error) throw new Error(`Couldn't create a test completion: ${error.message}`);
     });
   },
 

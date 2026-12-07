@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeDone, describeDue, getUrgency } from './urgency';
+import { describeDone, describeDue, getUrgency, taskUrgency } from './urgency';
 
 // A 20-day cycle makes the percentages easy to read: each day is 5%.
 const cycle = { cycleStart: '2026-12-01', dueDate: '2026-12-21' };
@@ -43,8 +43,19 @@ describe('getUrgency', () => {
   });
 });
 
+describe('taskUrgency', () => {
+  it('has no urgency without a due date', () => {
+    expect(taskUrgency({ cycleStart: null, dueDate: null }, '2026-12-06')).toBeNull();
+    expect(taskUrgency(cycle, '2026-12-22')).toBe('red');
+  });
+});
+
 describe('describeDue', () => {
   const today = '2026-12-06';
+
+  it('says when there is no due date', () => {
+    expect(describeDue(null, today)).toBe('No due date');
+  });
 
   it('describes near dates in words', () => {
     expect(describeDue('2026-12-06', today)).toBe('Due today');

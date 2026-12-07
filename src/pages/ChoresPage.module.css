@@ -24,3 +24,8 @@
   align-items: flex-start;
   gap: var(--space-3);
 }
+
+/* "Chores | Shopping list" in the new category dialog */
+.kind {
+  margin-top: var(--space-3);
+}

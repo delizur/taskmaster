@@ -1,8 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { NameValidation } from '../domain/categories';
 import { Dialog, DialogActions } from './Dialog';
 
-/** Asks for a name, validates it, and saves it; stays open and shows the error if saving fails. */
+/**
+ * Asks for a name, validates it, and saves it; stays open and shows the error if saving fails.
+ * `children` are extra fields shown under the name.
+ */
 export function NameDialog({
   title,
   label,
@@ -11,6 +14,7 @@ export function NameDialog({
   validate,
   onSubmit,
   onClose,
+  children,
 }: {
   title: string;
   label: string;
@@ -19,6 +23,7 @@ export function NameDialog({
   validate: (raw: string) => NameValidation;
   onSubmit: (name: string) => Promise<void>;
   onClose: () => void;
+  children?: ReactNode;
 }) {
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +61,7 @@ export function NameDialog({
             aria-invalid={error !== null}
           />
         </label>
+        {children}
         {error && (
           <p className="error" role="alert">
             {error}

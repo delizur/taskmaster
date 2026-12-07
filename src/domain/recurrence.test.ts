@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   addInterval,
+  fixedCycleAfter,
+  formatSchedule,
+  occurrence,
+  oneOffCycle,
   cycleAfterCompletion,
   firstCycle,
   formatInterval,
@@ -87,5 +91,70 @@ describe('formatInterval', () => {
     expect(formatInterval({ every: 3, unit: 'day' })).toBe('Every 3 days');
     expect(formatInterval({ every: 2, unit: 'week' })).toBe('Every 2 weeks');
     expect(formatInterval({ every: 1, unit: 'month' })).toBe('Every month');
+  });
+});
+
+describe('fixed schedules', () => {
+  const weekly = { every: 1, unit: 'week' } as const;
+
+  it('counts every date from the anchor, so month ends come back', () => {
+    const monthly = { every: 1, unit: 'month' } as const;
+    expect(occurrence('2026-01-31', monthly, 1)).toBe('2026-02-28');
+    expect(occurrence('2026-01-31', monthly, 2)).toBe('2026-03-31');
+    expect(occurrence('2026-01-31', monthly, -1)).toBe('2025-12-31');
+  });
+
+  it('finds the first date strictly after a day, before or after the anchor', () => {
+    // anchored on Wednesday Dec 2, 2026
+    expect(fixedCycleAfter('2026-12-02', weekly, '2026-12-02')).toEqual({
+      cycleStart: '2026-12-02',
+      dueDate: '2026-12-09',
+    });
+    expect(fixedCycleAfter('2026-12-02', weekly, '2026-12-08').dueDate).toBe('2026-12-09');
+    expect(fixedCycleAfter('2026-12-02', weekly, '2026-11-20').dueDate).toBe('2026-11-25');
+    expect(fixedCycleAfter('2026-12-02', { every: 2, unit: 'week' }, '2027-03-01').dueDate).toBe('2027-03-10');
+  });
+
+  it('handles months, including the anchor day not existing in a month', () => {
+    const monthly = { every: 1, unit: 'month' } as const;
+    expect(fixedCycleAfter('2026-01-31', monthly, '2026-02-28')).toEqual({
+      cycleStart: '2026-02-28',
+      dueDate: '2026-03-31',
+    });
+    expect(fixedCycleAfter('2026-01-15', { every: 3, unit: 'month' }, '2026-12-01').dueDate).toBe('2027-01-15');
+  });
+});
+
+describe('formatSchedule', () => {
+  it('names the day for fixed schedules', () => {
+    // Dec 2, 2026 is a Wednesday
+    const fixed = (every: number, unit: 'day' | 'week' | 'month', anchorDate = '2026-12-02') =>
+      formatSchedule({ interval: { every, unit }, schedule: 'fixed', anchorDate });
+    expect(fixed(1, 'week')).toBe('Every Wednesday');
+    expect(fixed(2, 'week')).toBe('Every 2 weeks on Wednesday');
+    expect(fixed(1, 'month', '2026-12-15')).toBe('Monthly on the 15th');
+    expect(fixed(3, 'month', '2026-12-01')).toBe('Every 3 months on the 1st');
+    expect(fixed(1, 'day')).toBe('Every day');
+  });
+
+  it('describes other tasks by their interval, or as a one-off', () => {
+    expect(formatSchedule({ interval: { every: 2, unit: 'week' }, schedule: 'after_done', anchorDate: null })).toBe(
+      'Every 2 weeks',
+    );
+    expect(formatSchedule({ interval: null, schedule: 'after_done', anchorDate: null })).toBe('One-off');
+  });
+});
+
+describe('oneOffCycle', () => {
+  it('runs from the day it was added to its due date', () => {
+    expect(oneOffCycle('2026-12-20', '2026-12-06')).toEqual({ cycleStart: '2026-12-06', dueDate: '2026-12-20' });
+  });
+
+  it('is a single day when it is due on or before the day it was added', () => {
+    expect(oneOffCycle('2026-12-06', '2026-12-06')).toEqual({ cycleStart: '2026-12-05', dueDate: '2026-12-06' });
+  });
+
+  it('is empty without a due date', () => {
+    expect(oneOffCycle(null, '2026-12-06')).toEqual({ cycleStart: null, dueDate: null });
   });
 });

@@ -21,6 +21,10 @@
 .red {
   --urgency: var(--color-urgency-red);
 }
+/* a one-off without a due date isn't urgent at all */
+.noDueDate {
+  --urgency: var(--color-border-strong);
+}
 
 .check {
   flex-shrink: 0;

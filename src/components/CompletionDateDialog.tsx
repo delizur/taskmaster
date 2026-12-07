@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { formatShortDate, isDateString } from '../domain/dates';
-import { cycleAfterCompletion } from '../domain/recurrence';
+import { cycleAfterDone } from '../domain/tasks';
 import type { Completion, DateString, Task } from '../domain/types';
 import { useRepository } from '../storage/RepositoryContext';
 import { Dialog, DialogActions } from './Dialog';
 
 /**
- * Changes the day a task was done, e.g. to yesterday. The task's next due date is then
- * counted from that day.
+ * Changes the day a task was done, e.g. to yesterday. For a task counted from when it was
+ * last done, the next due date is then counted from that day; one on fixed dates stays put.
  */
 export function CompletionDateDialog({
   task,
@@ -25,7 +25,14 @@ export function CompletionDateDialog({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const nextDue = isDateString(date) ? cycleAfterCompletion(date, task.interval).dueDate : null;
+  const repeats = task.interval !== null;
+  const nextDue =
+    repeats && isDateString(date) ? cycleAfterDone(task, date, completion.dueOn).dueDate : null;
+  const nextDueHint =
+    nextDue &&
+    (task.schedule === 'fixed'
+      ? `Next due ${formatShortDate(nextDue, today)}, on its set dates.`
+      : `Next due ${formatShortDate(nextDue, today)}, counted from this day.`);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -43,7 +50,7 @@ export function CompletionDateDialog({
     }
     setSaving(true);
     try {
-      await repository.setCompletionDate(completion.id, date, cycleAfterCompletion(date, task.interval));
+      await repository.setCompletionDate(completion.id, date, cycleAfterDone(task, date, completion.dueOn));
       onClose();
     } catch (err) {
       setError((err as Error).message);
@@ -71,11 +78,7 @@ export function CompletionDateDialog({
               {error}
             </span>
           ) : (
-            nextDue && (
-              <span className="hint">
-                Next due {formatShortDate(nextDue, today)}, counted from this day.
-              </span>
-            )
+            nextDueHint && <span className="hint">{nextDueHint}</span>
           )}
         </label>
         <DialogActions>

@@ -5,11 +5,11 @@ works. It's updated alongside every change. Setup instructions are in [README.md
 
 **Current status:** Stage 3 (homepage) is complete, along with collapsible steps, editable
 completion dates, steps that can change from one time to the next with a quick "Add step"
-button, and a Taskmaster logo. These last two are in review. All 21 browser tests and 60
-unit tests pass against the Supabase project. Stage 4 (calendar) is next.
-
-**Placeholder:** the **Calendar** tab shows only a heading and a line of text until Stage 4
-fills it in.
+button, a placeholder logo, and Stage 4a (one-off tasks and fixed schedules). **Stage 4b
+(shopping lists), reordering tabs by dragging, Stage 4c (planned shops) and Stage 5 (the
+calendar) are built and in review.** All 39 browser tests and 121 unit tests pass against the
+Supabase project, with migrations up to 0007 (4c and 5 need no new migration). Next is Stage 6,
+the installable app.
 
 ## Database migrations
 
@@ -22,15 +22,24 @@ only that one.
 | [0002_complete_task.sql](supabase/migrations/0002_complete_task.sql)         | Stage 2  | Completing and undoing a task in a single transaction                                 |
 | [0003_completion_history.sql](supabase/migrations/0003_completion_history.sql) | Stage 2  | Completions remember the schedule they replaced (undo from any device) and the due date they satisfied |
 | [0004_completion_date.sql](supabase/migrations/0004_completion_date.sql)     | After Stage 3 | Changing the day a task was done, with the next due date following it           |
+| [0005_one_offs_and_fixed_schedules.sql](supabase/migrations/0005_one_offs_and_fixed_schedules.sql) | Stage 4a | One-off tasks (no repeat, optional due date) and repeating tasks on fixed dates |
+| [0006_shopping_lists.sql](supabase/migrations/0006_shopping_lists.sql)       | Stage 4b | Shopping list tabs, their items and purchase history. Existing tabs stay chores tabs; new accounts get Groceries as a list |
+| [0007_reorder_categories.sql](supabase/migrations/0007_reorder_categories.sql) | After Stage 4b | Saving a new tab order in one go |
 
 If you see "The database needs updating" in the app, a migration hasn't been run yet.
+
+**One-off script:** [convert_tab_to_list.sql](supabase/scripts/convert_tab_to_list.sql) turns an
+existing chores tab (e.g. Groceries) into a shopping list. Run migration 0006 first. PART 1
+only previews the items it would make; PART 2 converts the tab, deleting its tasks and their
+history. Each task's steps become items: unticked steps go on the list, ticked ones are
+remembered for adding again.
 
 ## Changes made
 
 ### Stage 1: setup, sign-in and categories
 - React + TypeScript + Vite app, with data stored in Supabase and synced live between devices.
 - Sign-in with email and password. Users are created in the Supabase dashboard until public
-  sign-up arrives (Stage 6).
+  sign-up arrives (Stage 7).
 - Navigation: Home, Chores and Calendar. It's a bottom tab bar on phones and a top bar on desktop.
 - Category tabs on the Chores page: add, rename and delete. Deleting also deletes the category's
   tasks, after a confirmation that says how many. Names are unique, ignoring case.
@@ -101,7 +110,7 @@ If you see "The database needs updating" in the app, a migration hasn't been run
 - The date can't be in the future, or before the previous time the task was done.
 - The **Completed** section now means "ticked off today": a task you ticked off today but
   dated yesterday stays there for the rest of the day, labelled "Done yesterday".
-- On the calendar (Stage 4), a completion will show on the day it was done.
+- On the calendar (Stage 5), a completion will show on the day it was done.
 - 3 new browser tests and 1 new unit test. Needs migration 0004.
 
 ### Steps that change each time (after Stage 3)
@@ -131,17 +140,152 @@ No database migration needed.
   in the top bar and on the sign-in page. It's also the browser-tab icon, replacing Vite's
   default lightning bolt ([public/favicon.svg](public/favicon.svg)). A proper logo comes later.
 
+### Stage 4a: one-off tasks and fixed schedules
+Needs migration 0005.
+- The task form has a **Repeats / One-off** switch.
+- **One-off:** no interval, and the due date is optional ("Leave blank for no due date").
+  - With a due date it has an urgency color, from the day it was added to its due date, and
+    appears on the homepage like any task. Without one it has a grey edge, says "No due
+    date", and appears only in its tab; the homepage summary counts it as "N with no due
+    date".
+  - Done: crossed off under **Completed** for the rest of the day ("“Fix tap” done.", with
+    no next due date), then it leaves the list. It stays in the history for the calendar.
+    Un-completing puts it back.
+- **Count from** (repeating tasks): "When it was last done" (as before) or **Fixed dates**.
+  - Fixed dates repeat from the first due date, e.g. "Every Tuesday", "Every 2 weeks on
+    Saturday", "Monthly on the 15th". The form previews this under the date, and cards show
+    it in place of "Every week".
+  - Completing moves the due date to the next date on the schedule after both the due date
+    and the day it was done. Doing it late or early doesn't move the schedule, and missed
+    dates don't pile up. Monthly schedules on the 29th to 31st keep that day in longer months.
+  - Changing the interval of a fixed task doesn't move its due date; changing the due date
+    moves the schedule to that day.
+  - Changing when it was done (the "Done today" button) keeps fixed dates too.
+- If the database is missing a migration, the app now says "The database needs updating"
+  instead of "Couldn't load your tasks".
+- 5 new browser tests and 25 new unit tests.
+
+### Stage 4b: shopping lists
+Needs migration 0006.
+- **New category** has a **Chores / Shopping list** switch. A list tab shows a list instead
+  of tasks.
+- **Adding:** type an item and press Enter. Things bought before are offered as you type.
+  Adding something already on the list says so; adding something bought before puts it back
+  on the list rather than adding it twice.
+- **On the list:** newest first. Tick an item off when it's bought: it moves to **Bought
+  today**, crossed off, until the end of the day. Unticking puts it back. The ✕ button takes
+  it off the list without counting it as bought.
+- **Probably time again:** an item that has been off the list for as long as it usually lasts
+  is suggested, never added by itself. **Add** puts it on the list; **Not yet** hides the
+  suggestion for half of how long it usually lasts (at least a day). Suggestions have an
+  edit button too, for when one comes too soon.
+- **How long an item lasts** is learned from when it was bought (the middle of its last few
+  gaps, once it's been bought 3 times), or set by hand in the item's edit dialog ("Usually
+  need it again after"). What you set wins over what's learned.
+- **Edit dialog** (pencil button): name, note (e.g. "2L, semi-skimmed", shown next to the
+  name) and how long it lasts. **Forget** deletes the item and its purchase history after
+  confirming.
+- **Home** shows each list with something on it or to suggest, e.g. "Groceries: 5 items ·
+  2 probably needed again", linking to the tab.
+- Deleting a list tab warns how many items (and their purchase history) go with it.
+- Existing tabs are untouched; [convert_tab_to_list.sql](supabase/scripts/convert_tab_to_list.sql)
+  converts one if you want (see Database migrations).
+- 5 new browser tests and 15 new unit tests.
+
+### Reordering tabs (after Stage 4b)
+Needs migration 0007.
+- Tabs can be dragged into a new order: with a mouse, or on a touch screen by pressing and
+  holding a tab first (a plain swipe still scrolls the tabs). With a keyboard: focus a tab,
+  press Space, move it with the left and right arrow keys, and press Space to drop it or
+  Escape to cancel. Screen readers are told how to do this and hear each move.
+- The new order shows straight away and is saved in one go, syncing to other devices; the
+  shopping lists on Home follow it. If saving fails, the tabs go back and a message says why.
+- Dropping a tab doesn't open it; a plain click or Enter still does. A long press doesn't open
+  the phone's link menu.
+- Uses the dnd-kit library (mouse, touch and keyboard dragging).
+- The pop-up messages area is now called "Notifications" for screen readers, so it isn't
+  confused with the drag announcements.
+- 2 new browser tests and 3 new unit tests.
+
+### Stage 4c: planned shops
+No migration needed: a planned shop is a task kept in a list tab.
+- A list tab has a **Plan a shop** button. Its form is the task form without steps: the name
+  starts as "<list> shop", **Once** (the default) needs a **Date**, and **Repeats** works like a
+  repeating task, counting from **fixed dates** by default (e.g. every Saturday).
+- Planned shops show above the list as cards, with their date, urgency color, schedule ("Once"
+  or e.g. "Every Saturday") and how much is on the list ("2 items on the list"), kept up to
+  date as items are added and ticked off.
+- They appear on **Home** with the rest of the week's chores, linking to their list. They'll
+  appear on the calendar in Stage 5.
+- Completing a shop works like a task (crossed off under Completed for the day, kept in the
+  history; a repeating one moves to its next date). The items on the list are left as they
+  are; tick them off as you buy them.
+- Deleting a list tab warns that its planned shops go too.
+- 2 new browser tests and 3 new unit tests.
+
+### Stage 5: calendar
+No migration needed.
+- The **Calendar** tab has **Month**, **Week** and **Day** views, with previous/next buttons and
+  **Today**. The view and date are kept in the address, so a reload or the back button keeps
+  your place. Weeks start on your language's first day of the week (Monday or Sunday).
+- What each day shows:
+  - **Due:** each task's current due date, in its urgency color. A task that's overdue shows
+    on the day it was due and on today, in red.
+  - **Coming up:** later repeats. Fixed dates (e.g. bins every Tuesday) and repeating shops
+    show their exact dates. Tasks counted from when they were last done show **estimated**
+    repeats (dashed, grey), "if it's done on time", since they move with the day it's done.
+  - **Done:** completions, crossed off on the day they were done, including finished one-offs
+    and shops.
+  - **Missed:** a fixed date that passed with nothing done for it, crossed out in grey. Dates
+    before the schedule started (or was last moved) aren't counted.
+  - One-offs without a due date stay off until they're done; shopping list items never show.
+- **Month:** a grid with the first few tasks on each day (colored dots on phones). Choosing a
+  day opens it in the **Day** view; choosing a task opens its edit window.
+- **Week:** a column per day (a row per day on phones). As in the month, choosing a day opens
+  it and choosing a task opens its edit window.
+- **Day:** due tasks and completions are full cards: tick off, un-tick, edit, or change the
+  date a completion was done ("Done today ✎"). Repeats and missed dates are simpler cards that
+  can be edited.
+- Built with date-fns rather than FullCalendar, since everything on it is all-day.
+- 3 new browser tests and 15 new unit tests.
+
+### Clicking outside a dialog (after Stage 5)
+- Clicking outside any dialog (edit task, new category, edit item, and so on) closes it like
+  **Cancel**, without saving. A click that starts inside it, such as selecting text in a field
+  and letting go outside, doesn't close it.
+- 1 new browser test.
+
 ## Upcoming stages
 
 | Stage | What                                                                                                        |
 | ----- | ----------------------------------------------------------------------------------------------------------- |
-| 4     | **Calendar:** month, week and day views. Upcoming occurrences, plus past completed (crossed off) and uncompleted tasks when you go back in time |
-| 5     | **Installable app (PWA):** add to your phone's home screen, app icon (a proper logo to replace the placeholder check mark), faster loading                                       |
-| 6     | **Accounts:** public sign-up with email and password or Google, plus password reset                           |
-| 7     | **Households (later):** shared household chores alongside personal ones                                        |
+| 4     | **Chore types,** in three parts reviewed one at a time (details below): **4a** one-off tasks and fixed schedules (done), **4b** shopping lists (built), **4c** planned shops (built) |
+| 5     | **Calendar** (built): month, week and day views of what's due, done, coming up (estimated where it depends on when it's done) and missed |
+| 6     | **Installable app (PWA):** add to your phone's home screen, app icon (a proper logo to replace the placeholder check mark), faster loading |
+| 7     | **Accounts:** public sign-up with email and password or Google, plus password reset |
+| 8     | **Households (later):** shared household chores alongside personal ones |
 
-Decided for Stage 4: a completion appears on the calendar on the day it was done, and its date
-can be changed from there too.
+Decided for the calendar (Stage 5): a completion appears on the day it was done, and its date
+can be changed from there too. Repeats counted from when a task was last done are shown as
+estimates; an overdue task shows on its due date and today; missed fixed dates are shown;
+late completions aren't marked specially.
+
+### Stage 4 design: chore types
+Three types of chore, decided 2026-12-07:
+
+- **Routine:** what tasks are today. Repeats, and is done as a whole, with steps that can
+  differ each time (e.g. clean the house every 2 weeks, mopping as well this time). New: a
+  routine can count from when it was last done (as now), or follow **fixed dates** set
+  from outside (e.g. bins out every Tuesday), which doing it late or early doesn't move.
+- **One-off:** doesn't repeat (e.g. fix the leaky tap). Due date and steps are optional.
+  Once done it leaves the list, but stays in the history and on the calendar.
+- **List:** a running shopping list (e.g. groceries) that's never "incomplete" as a whole.
+  Items are added when needed and ticked off when bought. Bought items are remembered for
+  quick re-adding. Items bought regularly are *suggested* ("Probably time again: Milk")
+  rather than added automatically. Lists and their items stay off the calendar, but you can
+  plan a shop (e.g. a big grocery shop on Saturday) and that does show on it.
+
+A tab is either a chores tab (routines and one-offs) or a list tab.
 
 ## Test steps
 
@@ -211,6 +355,98 @@ window as well as a full-width one.
 7. On a task without steps, click **Add step** next to its due date. Switch the menu to
    "Every time", add a step, then reload and click **Add step** again: the menu still says
    "Every time". On another task it says "This time only".
+
+### One-off tasks and fixed schedules (Stage 4a)
+1. In Cleaning, click **+ Add task**, choose **One-off**, name it "Fix leaky tap" and leave
+   the due date blank. The repeat fields disappear. Save: the card has a grey edge, "No due
+   date" and "One-off".
+2. Go to **Home**. It isn't listed, and the summary says "1 with no due date".
+3. Back in Cleaning, complete it. The toast says "“Fix leaky tap” done." with no next date,
+   and it's under **Completed** without "Next due". Un-complete it, then complete it again.
+   Tomorrow it's gone from the list.
+4. Add a one-off "Renew passport" due tomorrow. It's green with "Due tomorrow", and shows
+   on Home.
+5. Add "Bins out", every 1 week, **Count from: Fixed dates**, first due 2 days ago. The hint
+   under the date says "From this date it repeats every …" with that weekday; the card says
+   "Every …" with it.
+6. Complete it. "Next due" is 5 days from today, on the same weekday, not a week from today.
+   Click "Done today", pick yesterday: the hint still gives the same next due date.
+7. Edit it and change the interval to 2: the due date doesn't move. Save: "Every 2 weeks on …".
+
+### Shopping lists (Stage 4b)
+1. On Chores, click **+ Add**, name it "Hardware" and choose **Shopping list**. The new tab
+   shows "Add an item, e.g. Milk" and "Nothing on the list", with no **+ Add task** button.
+2. Add Milk, Eggs and Bread. They're listed newest first. Add "milk" again: it says "“Milk”
+   is already on the list."
+3. Tick Milk: it moves to **Bought today**, crossed off. Click ✕ on Eggs: it's gone, and not
+   under Bought today. Untick Milk: it's back on the list.
+4. Start typing "Eg": Eggs is offered. Add it: it's back on the list once, not twice.
+5. Click the pencil on Milk. Add the note "2L" and set "Usually need it again after" to 1
+   week. Save: "2L" shows next to Milk. Tick it off.
+6. Tomorrow nothing is suggested. A week later (or after changing your device's date) Milk
+   is under **Probably time again**, "bought 7 days ago · usually every week", and Home says
+   "Hardware: 1 probably needed again". **Not yet** hides it for a few days; **Add** puts it on
+   the list.
+7. In Milk's edit dialog, click **Forget**, then **Forget item**. It's gone and no longer
+   offered as you type.
+8. Delete the Hardware tab: the warning mentions its items and purchase history.
+9. Converting Groceries: run PART 1 of the script and check the preview, then PART 2. The
+   Groceries tab is now a list, with unticked steps on it and the rest offered as you type.
+
+### Reordering tabs
+1. On Chores, drag the Cleaning tab to the left of Groceries. The other tabs slide aside, and
+   it stays where you dropped it. The page doesn't switch to Cleaning.
+2. Reload: the order is kept. On Home, shopping lists are in the same order.
+3. With another device open, the order changes there too.
+4. Start dragging a tab, then press Escape before letting go: it goes back, and letting go
+   doesn't open it.
+5. Keyboard: press Tab until a category tab is focused, press Space, then the left arrow, then
+   Space. It moves one place left. Enter still opens a focused tab.
+6. On a phone: swipe across the tabs: they scroll. Press and hold a tab until it lifts, then
+   drag it: it moves, and no link menu appears.
+
+### Planned shops (Stage 4c)
+1. Open a shopping list tab and click **Plan a shop**. The name says "<list> shop" and
+   **Once** is picked. Click **Plan shop** without a date: it asks you to pick a day.
+2. Pick tomorrow and save. A card above the list says "Due tomorrow · Once · Nothing on the
+   list yet" (or how many items are on it). Add an item: the count goes up. Tick it off: it
+   goes down.
+3. Go to **Home**: the shop is listed with the list's name, and its link opens the list.
+4. Complete it on Home: it's crossed off under Completed, and the items on the list are
+   unchanged. Un-complete it.
+5. Plan another shop with **Repeats**, every 1 week, on a date 3 days away. The form shows
+   "Count from: Fixed dates" and the hint names the weekday; the card says "Every <weekday>".
+   Complete it: the next date is a week after the first one.
+6. Edit a shop: the dialog is "Edit shop" with no steps. Delete it: the warning says the list
+   stays as it is.
+
+### Calendar (Stage 5)
+1. Open **Calendar**. It shows this month with today circled. On a phone, days show colored
+   dots instead of names.
+2. Click a task's name in a day: its edit window opens, and closing it leaves you on the month.
+   Click elsewhere in a day (or tap a day on a phone): the **Day** view opens for it, and the
+   back button returns to the month.
+3. A weekly task counted from when it's done (e.g. Vacuum) shows in color on its due date, then
+   dashed and grey on the following weeks. Open one of those days: the card says "Estimated ·
+   If it's done on time".
+4. A fixed-date task (e.g. Bins out every Tuesday) shows every Tuesday in grey, not dashed.
+5. An overdue task is red on the day it was due and on today.
+6. Open today and complete a task: it's crossed off there. Back on the month, its next due
+   date has moved.
+7. Go back a week or two with **‹**. Completed tasks are crossed off on the days they were done.
+   For a fixed-date task you skipped, that date says **Missed**.
+8. In the Day view, on a completion, click "Done … ✎" and change the date: it moves to that day.
+9. Switch to **Week**: a column per day (a row per day on a phone). Click a task: its edit
+   window opens. Click a day: the **Day** view opens for it. There, **›** and **‹** move a day
+   at a time, and **Today** comes back.
+10. Reload: the same view and date are shown. The browser's back button goes back through them.
+11. A shopping list's items never appear; a planned shop does, on its date.
+
+### Clicking outside a dialog
+1. Edit a task and change its name, then click the dimmed page outside the window. It closes
+   and the name is unchanged, as with **Cancel**.
+2. Edit it again, select the name's text by dragging, and let go outside the window. It stays
+   open.
 
 ### Logo
 1. The top bar shows the check-mark logo left of "Taskmaster", on phones too.

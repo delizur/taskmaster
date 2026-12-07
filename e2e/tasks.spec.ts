@@ -75,7 +75,7 @@ test('completing moves a task under Completed, and un-completing restores it', a
   await expect(completed.getByRole('heading', { name: 'Dust' })).toBeVisible();
   await expect(completed).toContainText('Done today');
   await expect(completed).toContainText(`Next due ${formatShortDate(daysFromToday(7), daysFromToday(0))}`);
-  await expect(page.getByRole('status')).toContainText('“Dust” done');
+  await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('“Dust” done');
   await expect(page.getByText('All done here for now.')).toBeVisible();
 
   await completed.getByRole('button', { name: 'Mark “Dust” not done' }).click();
@@ -89,7 +89,7 @@ test('Undo in the toast reverts a completion', async ({ page, category, seedTask
 
   await page.getByRole('button', { name: 'Mark “Bins” done' }).click();
   await expect(page.getByRole('region', { name: /Completed/ })).toBeVisible();
-  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('status', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('region', { name: /Completed/ })).toHaveCount(0);
   await expect(card(page, 'Bins')).toContainText('Due today');
 });
@@ -234,4 +234,35 @@ test('tasks with several steps start collapsed and remember being expanded', asy
   // a single step is always shown, with no toggle
   await expect(card(page, 'Water plants').getByLabel('Balcony')).toBeVisible();
   await expect(card(page, 'Water plants').getByRole('button', { name: /steps/ })).toHaveCount(0);
+});
+
+test('clicking outside the edit window is the same as Cancel', async ({ page, category, seedTask }) => {
+  await seedTask({ name: 'Dust shelves', interval: weekly, dueDate: daysFromToday(2) });
+  await page.goto(`/chores/${category.id}`);
+  const dialog = page.getByRole('dialog', { name: 'Edit task' });
+  const name = dialog.getByLabel('Name');
+
+  // a click inside, even on its padding, keeps it open
+  await card(page, 'Dust shelves').getByRole('button', { name: 'Edit “Dust shelves”' }).click();
+  await name.fill('Dust all the shelves');
+  const box = await dialog.boundingBox();
+  if (!box) throw new Error('No dialog');
+  await page.mouse.click(box.x + 4, box.y + box.height / 2);
+  await expect(dialog).toBeVisible();
+
+  // so does selecting text and letting go outside
+  const field = await name.boundingBox();
+  if (!field) throw new Error('No field');
+  await page.mouse.move(field.x + 10, field.y + field.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(5, 5, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+
+  // a click outside closes it without saving
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
+  await expect(card(page, 'Dust shelves')).toBeVisible();
+  await page.reload();
+  await expect(card(page, 'Dust shelves')).toBeVisible();
 });

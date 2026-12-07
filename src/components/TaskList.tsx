@@ -8,18 +8,22 @@ import styles from './TaskList.module.css';
 /**
  * Open tasks in the order given, then the ones completed today, crossed off under "Completed".
  * Each task can be edited. With `categories`, each card also shows a link to its category.
+ * Tasks in a category found in `itemCounts` (a shopping list) are planned shops.
  */
 export function TaskList({
   open,
   completed,
   today,
   categories,
+  itemCounts,
   emptyMessage,
 }: {
   open: Task[];
   completed: CompletedTask[];
   today: DateString;
   categories?: ReadonlyMap<string, Category>;
+  /** How many items are on each shopping list, by category id. */
+  itemCounts?: ReadonlyMap<string, number>;
   /** Shown when there are no open tasks. */
   emptyMessage: ReactNode;
 }) {
@@ -36,6 +40,7 @@ export function TaskList({
                 task={task}
                 category={categories?.get(task.categoryId)}
                 today={today}
+                itemCount={itemCounts?.get(task.categoryId)}
                 onEdit={() => setEditing(task)}
               />
             </li>
@@ -58,6 +63,7 @@ export function TaskList({
                   completion={completion}
                   category={categories?.get(task.categoryId)}
                   today={today}
+                  itemCount={itemCounts?.get(task.categoryId)}
                   onEdit={() => setEditing(task)}
                 />
               </li>
@@ -71,6 +77,7 @@ export function TaskList({
           categoryId={editing.categoryId}
           task={editing}
           today={today}
+          shop={itemCounts?.has(editing.categoryId) ? {} : undefined}
           onClose={() => setEditing(null)}
         />
       )}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Interval, Task } from './types';
 import { firstCycle } from './recurrence';
-import { countDue, upcomingTasks } from './upcoming';
+import { compareByDueDate, countDue, upcomingTasks } from './upcoming';
 
 const today = '2026-12-06';
 
@@ -12,8 +12,11 @@ function task(name: string, dueDate: string, interval: Interval = { every: 1, un
     name,
     notes: null,
     interval,
+    schedule: 'after_done',
+    anchorDate: null,
     ...firstCycle(dueDate, interval),
     subtasks: [],
+    finished: false,
   };
 }
 
@@ -74,5 +77,18 @@ describe('countDue', () => {
       task('d', '2026-12-07'),
     ];
     expect(countDue(tasks, today)).toEqual({ overdue: 2, dueToday: 1 });
+  });
+});
+
+describe('one-offs without a due date', () => {
+  const undated: Task = { ...task('Fix tap', '2026-12-06'), interval: null, cycleStart: null, dueDate: null };
+
+  it('are not upcoming, and not counted as due', () => {
+    expect(upcomingTasks([undated, task('a', '2026-12-07')], today).map((t) => t.name)).toEqual(['a']);
+    expect(countDue([undated], today)).toEqual({ overdue: 0, dueToday: 0 });
+  });
+
+  it('sort after tasks with a due date', () => {
+    expect([undated, task('a', '2027-06-01')].sort(compareByDueDate).map((t) => t.name)).toEqual(['a', 'Fix tap']);
   });
 });

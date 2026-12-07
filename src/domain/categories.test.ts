@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { nextCategoryPosition, validateCategoryName } from './categories';
+import { moveCategory, nextCategoryPosition, validateCategoryName } from './categories';
 import type { Category } from './types';
 
 const existing: Category[] = [
-  { id: 'a', name: 'Groceries', position: 0 },
-  { id: 'b', name: 'Laundry', position: 1 },
-  { id: 'c', name: 'Cleaning', position: 5 },
+  { id: 'a', name: 'Groceries', position: 0, kind: 'list' },
+  { id: 'b', name: 'Laundry', position: 1, kind: 'chores' },
+  { id: 'c', name: 'Cleaning', position: 5, kind: 'chores' },
 ];
 
 describe('validateCategoryName', () => {
@@ -44,5 +44,34 @@ describe('nextCategoryPosition', () => {
 
   it('starts at 0 when there are no categories', () => {
     expect(nextCategoryPosition([])).toBe(0);
+  });
+});
+
+describe('moveCategory', () => {
+  const tabs: Category[] = ['Groceries', 'Laundry', 'Cleaning', 'Garden'].map((name, position) => ({
+    id: name.toLowerCase(),
+    name,
+    position: position * 10,
+    kind: 'chores',
+  }));
+  const names = (order: Category[]) => order.map((c) => c.name);
+
+  it('moves a tab later or earlier, into the place of the one it was dropped on', () => {
+    expect(names(moveCategory(tabs, 'groceries', 'cleaning'))).toEqual(['Laundry', 'Cleaning', 'Groceries', 'Garden']);
+    expect(names(moveCategory(tabs, 'garden', 'laundry'))).toEqual(['Groceries', 'Garden', 'Laundry', 'Cleaning']);
+  });
+
+  it('numbers the positions from 0 in the new order', () => {
+    expect(moveCategory(tabs, 'garden', 'groceries').map((c) => [c.name, c.position])).toEqual([
+      ['Garden', 0],
+      ['Groceries', 1],
+      ['Laundry', 2],
+      ['Cleaning', 3],
+    ]);
+  });
+
+  it('keeps the order when a tab is dropped on itself or an id is unknown', () => {
+    expect(names(moveCategory(tabs, 'laundry', 'laundry'))).toEqual(names(tabs));
+    expect(names(moveCategory(tabs, 'gone', 'laundry'))).toEqual(names(tabs));
   });
 });

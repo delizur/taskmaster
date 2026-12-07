@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { Link } from 'react-router';
 import { TaskList } from '../components/TaskList';
 import { formatLongDate } from '../domain/dates';
+import { itemCountsByList, viewList } from '../domain/lists';
 import type { DateString, Task } from '../domain/types';
 import { countDue, UPCOMING_DAYS, upcomingTasks } from '../domain/upcoming';
 import { useCategories } from '../hooks/useCategories';
+import { useListItems } from '../hooks/useListItems';
 import { useTaskList } from '../hooks/useTaskList';
 import { useToday } from '../hooks/useToday';
 import styles from './HomePage.module.css';
@@ -19,8 +21,26 @@ export function HomePage() {
   const { categories } = useCategories();
 
   const categoriesById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const { items } = useListItems();
+  // each shopping list with something on it or something to suggest
+  const lists = useMemo(
+    () =>
+      categories
+        .filter((c) => c.kind === 'list')
+        .map((list) => ({ list, view: viewList(items.filter((i) => i.categoryId === list.id), today) }))
+        .filter(({ view }) => view.needed.length > 0 || view.suggestions.length > 0),
+    [categories, items, today],
+  );
+  // planned shops say how much is on their list
+  const itemCounts = useMemo(() => itemCountsByList(categories, items), [categories, items]);
   const upcoming = useMemo(() => upcomingTasks(open, today), [open, today]);
-  const dueLater = open.length - upcoming.length;
+  // the rest: due after the next few days, or one-offs with no due date
+  const undated = open.filter((task) => task.dueDate === null).length;
+  const dueLater = open.length - upcoming.length - undated;
+  const elsewhere = [
+    dueLater > 0 && `${dueLater} due later`,
+    undated > 0 && `${undated} with no due date`,
+  ].filter((part) => part !== false);
 
   return (
     <section>
@@ -35,16 +55,35 @@ export function HomePage() {
         <p className="error">{error}</p>
       ) : (
         <>
-          {(upcoming.length > 0 || dueLater > 0) && (
+          {(upcoming.length > 0 || elsewhere.length > 0) && (
             <p className={styles.summary}>
               {summarize(upcoming, today)}
-              {dueLater > 0 && (
-                <>
-                  {upcoming.length > 0 && ' · '}
-                  <Link to="/chores">{dueLater} due later</Link>
-                </>
-              )}
+              {elsewhere.map((part, index) => (
+                <Fragment key={part}>
+                  {(upcoming.length > 0 || index > 0) && ' · '}
+                  <Link to="/chores">{part}</Link>
+                </Fragment>
+              ))}
             </p>
+          )}
+
+          {lists.length > 0 && (
+            <ul className={styles.lists} aria-label="Shopping lists">
+              {lists.map(({ list, view }) => (
+                <li key={list.id}>
+                  <Link to={`/chores/${list.id}`} className={styles.listLink}>
+                    {list.name}
+                  </Link>
+                  :{' '}
+                  {[
+                    view.needed.length > 0 && (view.needed.length === 1 ? '1 item' : `${view.needed.length} items`),
+                    view.suggestions.length > 0 && `${view.suggestions.length} probably needed again`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </li>
+              ))}
+            </ul>
           )}
 
           <TaskList
@@ -52,6 +91,7 @@ export function HomePage() {
             completed={completed}
             today={today}
             categories={categoriesById}
+            itemCounts={itemCounts}
             emptyMessage={
               open.length + completed.length === 0 ? (
                 <>

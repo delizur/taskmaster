@@ -32,6 +32,18 @@ export function validateCategoryName(
   return { ok: true, name };
 }
 
+/**
+ * The categories after dragging one onto another's place, with positions renumbered to match.
+ * Unknown ids leave the order as it was.
+ */
+export function moveCategory(categories: readonly Category[], movedId: string, overId: string): Category[] {
+  const from = categories.findIndex((c) => c.id === movedId);
+  const to = categories.findIndex((c) => c.id === overId);
+  const order = [...categories];
+  if (from !== -1 && to !== -1) order.splice(to, 0, ...order.splice(from, 1));
+  return order.map((c, position) => (c.position === position ? c : { ...c, position }));
+}
+
 /** The position for a category added after all the existing ones. */
 export function nextCategoryPosition(existing: readonly Category[]): number {
   return existing.reduce((max, c) => Math.max(max, c.position), -1) + 1;

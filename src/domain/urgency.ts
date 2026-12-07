@@ -1,5 +1,5 @@
 import { daysBetween, formatShortDate } from './dates';
-import type { Cycle } from './recurrence';
+import type { Cycle, OptionalCycle } from './recurrence';
 import type { DateString } from './types';
 
 export type Urgency = 'green' | 'yellow' | 'orange' | 'red';
@@ -28,6 +28,12 @@ export function getUrgency({ cycleStart, dueDate }: Cycle, today: DateString): U
   return 'orange';
 }
 
+/** A task's urgency, or null for a one-off without a due date. */
+export function taskUrgency(task: OptionalCycle, today: DateString): Urgency | null {
+  if (task.cycleStart === null || task.dueDate === null) return null;
+  return getUrgency({ cycleStart: task.cycleStart, dueDate: task.dueDate }, today);
+}
+
 /** e.g. "Done today", "Done yesterday", "Done Sat, Dec 5". */
 export function describeDone(completedOn: DateString, today: DateString): string {
   const days = daysBetween(completedOn, today);
@@ -36,8 +42,9 @@ export function describeDone(completedOn: DateString, today: DateString): string
   return `Done ${formatShortDate(completedOn, today)}`;
 }
 
-/** e.g. "Due today", "Due in 3 days", "2 days overdue", "Due Mon, Jan 5". */
-export function describeDue(dueDate: DateString, today: DateString): string {
+/** e.g. "Due today", "Due in 3 days", "2 days overdue", "Due Mon, Jan 5", "No due date". */
+export function describeDue(dueDate: DateString | null, today: DateString): string {
+  if (dueDate === null) return 'No due date';
   const days = daysBetween(today, dueDate);
   if (days < -1) return `${-days} days overdue`;
   if (days === -1) return '1 day overdue';

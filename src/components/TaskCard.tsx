@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { formatShortDate } from '../domain/dates';
-import { formatInterval } from '../domain/recurrence';
+import { describeItemCount } from '../domain/lists';
+import { formatSchedule } from '../domain/recurrence';
 import { addSubtask, toggleSubtask, visibleSubtasks } from '../domain/subtasks';
 import type { Category, Completion, DateString, Task } from '../domain/types';
-import { describeDone, describeDue, getUrgency } from '../domain/urgency';
+import { describeDone, describeDue, taskUrgency } from '../domain/urgency';
 import { stepsExpandedKey, useStoredFlag } from '../hooks/useStoredFlag';
 import { useSubtasks } from '../hooks/useSubtasks';
 import { useTaskActions } from '../hooks/useTaskActions';
@@ -19,19 +20,23 @@ const COLLAPSIBLE_FROM_STEPS = 2;
 /**
  * One task. With `completion`, it's shown crossed off as done today, and its check button
  * un-completes it. With `category`, it links to the task's category (used where tasks from
- * several categories are listed together).
+ * several categories are listed together). With `itemCount`, it's a planned shop: it says how
+ * much is on its list instead of having steps.
  */
 export function TaskCard({
   task,
   completion,
   category,
   today,
+  itemCount,
   onEdit,
 }: {
   task: Task;
   completion?: Completion;
   category?: Category;
   today: DateString;
+  /** For a planned shop: how many items are on its list now. */
+  itemCount?: number;
   onEdit: () => void;
 }) {
   const actions = useTaskActions();
@@ -40,9 +45,11 @@ export function TaskCard({
   const [adding, setAdding] = useState(false);
   const { subtasks, save: saveSubtasks, whenSaved } = useSubtasks(task, today);
   // steps skipped this time aren't shown or counted
-  const steps = visibleSubtasks(subtasks);
+  const shop = itemCount !== undefined;
+  const steps = shop ? [] : visibleSubtasks(subtasks);
   const doneCount = steps.filter((s) => s.done).length;
-  const urgency = getUrgency(task, today);
+  // null for a one-off without a due date
+  const urgency = taskUrgency(task, today);
   const collapsible = steps.length >= COLLAPSIBLE_FROM_STEPS;
   const [expanded, setExpanded] = useStoredFlag(stepsExpandedKey(task.id));
   const stepsId = useId();
@@ -80,7 +87,9 @@ export function TaskCard({
   );
 
   return (
-    <article className={`${styles.card} ${completion ? styles.completed : styles[urgency]}`}>
+    <article
+      className={`${styles.card} ${completion ? styles.completed : urgency ? styles[urgency] : styles.noDueDate}`}
+    >
       <button
         type="button"
         className={styles.check}
@@ -123,17 +132,27 @@ export function TaskCard({
                 <path d="M4 20h4L18.5 9.5l-4-4L4 16v4zM13 7l4 4" />
               </svg>
             </button>
-            <span aria-hidden="true">·</span>
-            <span>Next due {formatShortDate(task.dueDate, today)}</span>
+            {task.interval !== null && task.dueDate !== null && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Next due {formatShortDate(task.dueDate, today)}</span>
+              </>
+            )}
           </div>
         ) : (
           <>
             <div className={styles.meta}>
               {categoryLink}
-              <UrgencyBadge urgency={urgency} />
+              {urgency && <UrgencyBadge urgency={urgency} />}
               <span>{describeDue(task.dueDate, today)}</span>
               <span aria-hidden="true">·</span>
-              <span>{formatInterval(task.interval)}</span>
+              <span>{shop && task.interval === null ? 'Once' : formatSchedule(task)}</span>
+              {shop && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{describeItemCount(itemCount)}</span>
+                </>
+              )}
               {steps.length > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -158,7 +177,7 @@ export function TaskCard({
                   )}
                 </>
               )}
-              {steps.length === 0 && !adding && (
+              {!shop && steps.length === 0 && !adding && (
                 <>
                   <span aria-hidden="true">·</span>
                   <button
