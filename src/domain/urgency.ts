@@ -1,0 +1,45 @@
+import { differenceInCalendarDays } from 'date-fns';
+import { formatShortDate, fromDateString } from './dates';
+import type { Cycle } from './recurrence';
+import type { DateString } from './types';
+
+export type Urgency = 'green' | 'yellow' | 'orange' | 'red';
+
+/** Text shown next to every urgency color, so the meaning doesn't rely on color alone. */
+export const URGENCY_LABELS: Record<Urgency, string> = {
+  green: 'On track',
+  yellow: 'Coming up',
+  orange: 'Due soon',
+  red: 'Overdue',
+};
+
+function daysBetween(from: DateString, to: DateString): number {
+  return differenceInCalendarDays(fromDateString(to), fromDateString(from));
+}
+
+/**
+ * How urgent a task is, from the share of its cycle that is left:
+ * green above 50%, yellow from 25% to 50%, orange below 25% (including the due date itself),
+ * red once the due date has passed.
+ */
+export function getUrgency({ cycleStart, dueDate }: Cycle, today: DateString): Urgency {
+  const remaining = daysBetween(today, dueDate);
+  if (remaining < 0) return 'red';
+
+  const length = Math.max(1, daysBetween(cycleStart, dueDate));
+  const share = remaining / length;
+  if (share > 0.5) return 'green';
+  if (share >= 0.25) return 'yellow';
+  return 'orange';
+}
+
+/** e.g. "Due today", "Due in 3 days", "2 days overdue", "Due Mon, Jan 5". */
+export function describeDue(dueDate: DateString, today: DateString): string {
+  const days = daysBetween(today, dueDate);
+  if (days < -1) return `${-days} days overdue`;
+  if (days === -1) return '1 day overdue';
+  if (days === 0) return 'Due today';
+  if (days === 1) return 'Due tomorrow';
+  if (days < 14) return `Due in ${days} days`;
+  return `Due ${formatShortDate(dueDate, today)}`;
+}

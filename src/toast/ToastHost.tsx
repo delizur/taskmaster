@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ToastContext, type ToastOptions } from './ToastContext';
+import styles from './ToastHost.module.css';
+
+const DURATION_MS = 5000;
+const DURATION_WITH_ACTION_MS = 8000;
+
+/** Provides useToast() to its children and shows the current toast. */
+export function ToastHost({ children }: { children: ReactNode }) {
+  const [toast, setToast] = useState<(ToastOptions & { key: number }) | null>(null);
+  const nextKey = useRef(0);
+
+  const show = useCallback((options: ToastOptions) => {
+    // a new key restarts the dismiss timer even if the message is the same
+    setToast({ ...options, key: nextKey.current++ });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(
+      () => setToast(null),
+      toast.action ? DURATION_WITH_ACTION_MS : DURATION_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  async function runAction() {
+    const action = toast?.action;
+    if (!action) return;
+    setToast(null);
+    try {
+      await action.run();
+    } catch (error) {
+      show({ message: (error as Error).message, tone: 'error' });
+    }
+  }
+
+  return (
+    <ToastContext value={show}>
+      {children}
+      <div className={styles.region} role="status" aria-live="polite">
+        {toast && (
+          <div key={toast.key} className={`${styles.toast} ${toast.tone === 'error' ? styles.error : ''}`}>
+            <span>{toast.message}</span>
+            {toast.action && (
+              <button type="button" className={styles.action} onClick={() => void runAction()}>
+                {toast.action.label}
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.dismiss}
+              aria-label="Dismiss"
+              onClick={() => setToast(null)}
+            >
+              ×
+            </button>
+          </div>
+        )}
+      </div>
+    </ToastContext>
+  );
+}

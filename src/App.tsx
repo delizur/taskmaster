@@ -9,6 +9,7 @@ import { ChoresPage } from './pages/ChoresPage';
 import { HomePage } from './pages/HomePage';
 import { RepositoryContext } from './storage/RepositoryContext';
 import { SupabaseRepository } from './storage/SupabaseRepository';
+import { ToastHost } from './toast/ToastHost';
 
 export function App({ client }: { client: SupabaseClient }) {
   const session = useSession(client);
@@ -19,17 +20,19 @@ export function App({ client }: { client: SupabaseClient }) {
 
   return (
     <RepositoryContext value={repository}>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Layout onSignOut={() => void client.auth.signOut()} />}>
-            <Route index element={<HomePage />} />
-            <Route path="chores" element={<ChoresPage />} />
-            <Route path="chores/:categoryId" element={<ChoresPage />} />
-            <Route path="calendar" element={<CalendarPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <ToastHost>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout onSignOut={() => void client.auth.signOut()} />}>
+              <Route index element={<HomePage />} />
+              <Route path="chores" element={<ChoresPage />} />
+              <Route path="chores/:categoryId" element={<ChoresPage />} />
+              <Route path="calendar" element={<CalendarPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </ToastHost>
     </RepositoryContext>
   );
 }

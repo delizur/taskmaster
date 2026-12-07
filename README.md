@@ -3,6 +3,8 @@
 Track recurring household chores. Tasks change from green to yellow, orange and red as
 their due date approaches, and sync between devices through Supabase.
 
+See [PROGRESS.md](PROGRESS.md) for what's built so far, upcoming stages, and test steps.
+
 ## Setup
 
 1. **Install Node.js 22 or newer** (LTS), then install dependencies:
@@ -10,8 +12,9 @@ their due date approaches, and sync between devices through Supabase.
    npm install
    ```
 2. **Create a Supabase project** at [supabase.com](https://supabase.com).
-3. **Create the database schema:** open the project's SQL Editor, paste in
-   [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql) and run it.
+3. **Create the database schema:** open the project's SQL Editor and run each file in
+   [supabase/migrations](supabase/migrations) in order (`0001_…`, then `0002_…`, and so on),
+   one at a time. When a later update adds a new migration file, run just that one.
    (With the Supabase CLI linked to the project, `supabase db push` does the same.)
 4. **Create your user:** go to Authentication → Users → Add user, and create one with
    an email and password. New users start with Groceries, Laundry and Cleaning categories.

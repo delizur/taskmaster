@@ -1,0 +1,76 @@
+.region {
+  position: fixed;
+  inset: auto 0 var(--space-4) 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 560px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: #1e293b;
+  color: white;
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  animation: rise 150ms ease-out;
+}
+
+.toast.error {
+  background: var(--color-danger);
+}
+
+.action,
+.dismiss {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+
+.action {
+  padding: var(--space-1) var(--space-2);
+  font-weight: 700;
+  color: #a5b4fc;
+}
+
+.dismiss {
+  padding: 0 var(--space-2);
+  font-size: 1.3rem;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.action:hover,
+.dismiss:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Phones: sit above the bottom tab bar. */
+@media (max-width: 720px) {
+  .region {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

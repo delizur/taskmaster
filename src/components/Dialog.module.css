@@ -1,5 +1,7 @@
 .dialog {
-  width: min(calc(100% - 2 * var(--space-4)), 420px);
+  width: min(calc(100% - 2 * var(--space-4)), 460px);
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
   padding: var(--space-5);
   border: none;
   border-radius: var(--radius-lg);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { CategoryTabs } from '../components/CategoryTabs';
+import { CategoryTaskList } from '../components/CategoryTaskList';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { NameDialog } from '../components/NameDialog';
 import { nextCategoryPosition, validateCategoryName } from '../domain/categories';
@@ -76,7 +77,7 @@ export function ChoresPage() {
               </button>
             </div>
           </div>
-          <p className="muted">No tasks yet.</p>
+          <CategoryTaskList key={selected.id} categoryId={selected.id} />
         </section>
       ) : categories.length > 0 ? (
         <p className="muted">Loading…</p>

@@ -37,4 +37,6 @@ export interface Completion {
   id: string;
   taskId: string;
   completedOn: DateString;
+  /** The due date this completion satisfied; null for completions recorded before it was tracked. */
+  dueOn: DateString | null;
 }
