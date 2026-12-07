@@ -1,4 +1,7 @@
 import type { PostgrestError, RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { toDateString } from '../domain/dates';
+import type { Cycle } from '../domain/recurrence';
+import { normalizeSubtask } from '../domain/subtasks';
 import type { TaskSchedule } from '../domain/tasks';
 import type { Category, Completion, DateString, IntervalUnit, Subtask, Task } from '../domain/types';
 import {
@@ -33,10 +36,11 @@ interface CompletionRow {
   task_id: string;
   completed_on: string;
   due_on: string | null;
+  created_at: string;
 }
 
 const CATEGORY_COLUMNS = 'id, name, position';
-const COMPLETION_COLUMNS = 'id, task_id, completed_on, due_on';
+const COMPLETION_COLUMNS = 'id, task_id, completed_on, due_on, created_at';
 const TASK_COLUMNS =
   'id, category_id, name, notes, interval_every, interval_unit, cycle_start, due_date, subtasks';
 const SYNCED_TABLES: readonly TableName[] = ['categories', 'tasks', 'completions'];
@@ -50,7 +54,15 @@ function toSubtasks(value: unknown): Subtask[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) =>
     item && typeof item.id === 'string' && typeof item.title === 'string'
-      ? [{ id: item.id, title: item.title, done: item.done === true }]
+      ? [
+          normalizeSubtask({
+            id: item.id,
+            title: item.title,
+            done: item.done === true,
+            once: item.once === true,
+            skipped: item.skipped === true,
+          }),
+        ]
       : [],
   );
 }
@@ -69,7 +81,13 @@ function toTask(row: TaskRow): Task {
 }
 
 function toCompletion(row: CompletionRow): Completion {
-  return { id: row.id, taskId: row.task_id, completedOn: row.completed_on, dueOn: row.due_on };
+  return {
+    id: row.id,
+    taskId: row.task_id,
+    completedOn: row.completed_on,
+    dueOn: row.due_on,
+    recordedOn: toDateString(new Date(row.created_at)),
+  };
 }
 
 function toTaskRow(changes: TaskChanges): Partial<TaskRow> {
@@ -227,6 +245,28 @@ export class SupabaseRepository implements Repository {
     return (data as CompletionRow[]).map(toCompletion);
   }
 
+  async listCompletionsRecordedSince(since: Date): Promise<Completion[]> {
+    const { data, error } = await this.client
+      .from('completions')
+      .select(COMPLETION_COLUMNS)
+      .gte('created_at', since.toISOString())
+      .order('created_at', { ascending: false });
+    if (error) throw toRepositoryError(error, 'load completed tasks');
+    return (data as CompletionRow[]).map(toCompletion);
+  }
+
+  async setCompletionDate(completionId: string, completedOn: DateString, next: Cycle): Promise<void> {
+    const { error } = await this.client.rpc('set_completion_date', {
+      p_completion_id: completionId,
+      p_completed_on: completedOn,
+      p_cycle_start: next.cycleStart,
+      p_due_date: next.dueDate,
+    });
+    if (error) throw toRepositoryError(error, 'change the date');
+    this.emit('tasks');
+    this.emit('completions');
+  }
+
   // Live updates ---------------------------------------------------------------
 
   onChange(listener: ChangeListener): () => void {
@@ -269,4 +309,10 @@ export class SupabaseRepository implements Repository {
       for (const table of SYNCED_TABLES) this.emit(table);
     }
   };
+}
+
+// Development only: the app creates one repository and keeps it, so hot-swapping this file
+// would leave the old instance (without any new methods) in use. Reload the page instead.
+if (import.meta.hot) {
+  import.meta.hot.accept(() => window.location.reload());
 }

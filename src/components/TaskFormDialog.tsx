@@ -36,6 +36,10 @@ export function TaskFormDialog({
   // Once the user picks a due date, changing the interval no longer moves it.
   const [dueDateTouched, setDueDateTouched] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // removing one of these asks whether it's just for this time
+  const [savedUsualIds] = useState(
+    () => new Set(task?.subtasks.filter((s) => !s.once).map((s) => s.id) ?? []),
+  );
 
   const every = parseEvery(draft.every);
   const plural = every !== 1;
@@ -167,6 +171,7 @@ export function TaskFormDialog({
         <SubtaskEditor
           subtasks={draft.subtasks}
           onChange={(subtasks) => update({ subtasks })}
+          savedUsualIds={savedUsualIds}
           error={errors.subtasks}
         />
 

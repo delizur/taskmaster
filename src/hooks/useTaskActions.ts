@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { formatShortDate } from '../domain/dates';
-import { allSubtasksDone, scheduleAfterCompletion } from '../domain/tasks';
+import { allSubtasksDone } from '../domain/subtasks';
+import { scheduleAfterCompletion } from '../domain/tasks';
 import type { DateString, Subtask, Task } from '../domain/types';
 import { useRepository } from '../storage/RepositoryContext';
 import { useToast } from '../toast/ToastContext';
@@ -41,11 +42,12 @@ export function useTaskActions() {
     }
 
     /**
-     * Saves the task's checked steps. Checking the last one completes the task;
-     * undoing that brings back the steps as they were before it.
+     * Saves the task's steps, e.g. after one is checked or added. Checking the last one
+     * completes the task; undoing that brings back the steps as they were before it.
      */
     async function saveSubtasks(task: Task, subtasks: Subtask[], today: DateString): Promise<boolean> {
-      if (allSubtasksDone(subtasks)) return complete(task, today);
+      // the next time's steps come from this list, which may have steps not saved yet
+      if (allSubtasksDone(subtasks)) return complete({ ...task, subtasks }, today);
       try {
         await repository.updateTask(task.id, { subtasks });
         return true;

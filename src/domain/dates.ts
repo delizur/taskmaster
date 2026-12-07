@@ -1,4 +1,4 @@
-import { format, isValid, parseISO } from 'date-fns';
+import { differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
 import type { DateString } from './types';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,11 +18,21 @@ export function todayString(now: Date = new Date()): DateString {
   return toDateString(now);
 }
 
+/** Whole days from `from` to `to`: positive when `to` is later, negative when earlier. */
+export function daysBetween(from: DateString, to: DateString): number {
+  return differenceInCalendarDays(parseISO(to), parseISO(from));
+}
+
 export function isDateString(value: string): boolean {
   if (!DATE_PATTERN.test(value)) return false;
   const date = parseISO(value);
   // rejects impossible dates such as 2026-02-30
   return isValid(date) && toDateString(date) === value;
+}
+
+/** e.g. "Sunday, December 6". */
+export function formatLongDate(value: DateString): string {
+  return format(fromDateString(value), 'EEEE, MMMM d');
 }
 
 /** e.g. "Sat, Dec 13", with the year added when it isn't the current one. */

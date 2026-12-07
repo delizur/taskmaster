@@ -1,24 +1,22 @@
-import { useId, useState } from 'react';
-import type { Task } from '../domain/types';
+import { useState } from 'react';
 import { useTaskList } from '../hooks/useTaskList';
 import { useToday } from '../hooks/useToday';
 import styles from './CategoryTaskList.module.css';
-import { TaskCard } from './TaskCard';
 import { TaskFormDialog } from './TaskFormDialog';
+import { TaskList } from './TaskList';
 
 /**
  * A category's tasks: open ones soonest due first, then the ones completed today,
- * crossed off under "Completed". Includes adding and editing tasks.
+ * crossed off under "Completed". Includes adding tasks to the category.
  */
 export function CategoryTaskList({ categoryId }: { categoryId: string }) {
   const today = useToday();
   const { open, completed, loading, error } = useTaskList(categoryId, today);
-  const [editing, setEditing] = useState<Task | 'new' | null>(null);
-  const completedHeadingId = useId();
+  const [adding, setAdding] = useState(false);
 
   return (
     <>
-      <button type="button" className={`button primary ${styles.add}`} onClick={() => setEditing('new')}>
+      <button type="button" className={`button primary ${styles.add}`} onClick={() => setAdding(true)}>
         + Add task
       </button>
 
@@ -27,51 +25,17 @@ export function CategoryTaskList({ categoryId }: { categoryId: string }) {
       ) : error ? (
         <p className="error">{error}</p>
       ) : (
-        <>
-          {open.length > 0 ? (
-            <ul className={styles.list}>
-              {open.map((task) => (
-                <li key={task.id}>
-                  <TaskCard task={task} today={today} onEdit={() => setEditing(task)} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">
-              {completed.length > 0 ? 'All done here for now.' : 'No tasks yet. Add one to start tracking it.'}
-            </p>
-          )}
-
-          {completed.length > 0 && (
-            <section className={styles.completed} aria-labelledby={completedHeadingId}>
-              <h2 id={completedHeadingId} className={styles.completedHeading}>
-                Completed <span className={styles.count}>{completed.length}</span>
-              </h2>
-              <ul className={styles.list}>
-                {completed.map(({ task, completion }) => (
-                  <li key={task.id}>
-                    <TaskCard
-                      task={task}
-                      completion={completion}
-                      today={today}
-                      onEdit={() => setEditing(task)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      )}
-
-      {editing && (
-        <TaskFormDialog
-          categoryId={categoryId}
-          task={editing === 'new' ? undefined : editing}
+        <TaskList
+          open={open}
+          completed={completed}
           today={today}
-          onClose={() => setEditing(null)}
+          emptyMessage={
+            completed.length > 0 ? 'All done here for now.' : 'No tasks yet. Add one to start tracking it.'
+          }
         />
       )}
+
+      {adding && <TaskFormDialog categoryId={categoryId} today={today} onClose={() => setAdding(false)} />}
     </>
   );
 }

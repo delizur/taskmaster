@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { isDateString } from './dates';
 import {
-  allSubtasksDone,
   emptyDraft,
   parseEvery,
   scheduleAfterCompletion,
   splitCompletedToday,
-  toggleSubtask,
   validateTaskDraft,
   type TaskDraft,
 } from './tasks';
@@ -104,26 +102,6 @@ describe('isDateString', () => {
   });
 });
 
-describe('subtasks', () => {
-  const subtasks = [
-    { id: 'a', title: 'Hall', done: true },
-    { id: 'b', title: 'Stairs', done: false },
-  ];
-
-  it('toggles one step without changing the others', () => {
-    expect(toggleSubtask(subtasks, 'b')).toEqual([
-      { id: 'a', title: 'Hall', done: true },
-      { id: 'b', title: 'Stairs', done: true },
-    ]);
-  });
-
-  it('counts as all done only when there are steps and all are checked', () => {
-    expect(allSubtasksDone(subtasks)).toBe(false);
-    expect(allSubtasksDone(toggleSubtask(subtasks, 'b'))).toBe(true);
-    expect(allSubtasksDone([])).toBe(false);
-  });
-});
-
 describe('scheduleAfterCompletion', () => {
   it('starts the next cycle today, even when completed late, and unchecks every step', () => {
     const late = task({
@@ -136,6 +114,20 @@ describe('scheduleAfterCompletion', () => {
       subtasks: [{ id: 'a', title: 'Hall', done: false }],
     });
   });
+
+  it('starts the next time with the usual steps only, including ones skipped this time', () => {
+    const groceries = task({
+      subtasks: [
+        { id: 'a', title: 'Eggs', done: true },
+        { id: 'b', title: 'Milk', done: true, once: true },
+        { id: 'c', title: 'Bread', done: false, skipped: true },
+      ],
+    });
+    expect(scheduleAfterCompletion(groceries, today).subtasks).toEqual([
+      { id: 'a', title: 'Eggs', done: false },
+      { id: 'c', title: 'Bread', done: false },
+    ]);
+  });
 });
 
 describe('splitCompletedToday', () => {
@@ -144,11 +136,13 @@ describe('splitCompletedToday', () => {
     task({ id: 'dust', name: 'Dust' }),
     task({ id: 'mop', name: 'Mop' }),
   ];
-  const done = (id: string, taskId: string, completedOn: string) => ({
+  // recorded (ticked off) on `recordedOn`; done on the same day unless given
+  const done = (id: string, taskId: string, recordedOn: string, completedOn = recordedOn) => ({
     id,
     taskId,
     completedOn,
     dueOn: '2026-12-02',
+    recordedOn,
   });
 
   it('moves tasks completed today to completed, newest first, and keeps the rest open', () => {
@@ -159,6 +153,11 @@ describe('splitCompletedToday', () => {
       ['mop', 'c2'],
       ['vacuum', 'c1'],
     ]);
+  });
+
+  it('keeps a task ticked off today under completed even when dated earlier', () => {
+    const { completed } = splitCompletedToday(tasks, [done('c1', 'dust', today, '2026-12-04')], today);
+    expect(completed.map((c) => c.task.id)).toEqual(['dust']);
   });
 
   it('leaves tasks completed on earlier days open', () => {

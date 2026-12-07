@@ -27,3 +27,9 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Playwright: saved test sign-in, screenshots and reports
+/e2e/.auth/
+/e2e/screenshots/
+/test-results/
+/playwright-report/

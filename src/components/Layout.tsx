@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router';
 import styles from './Layout.module.css';
+import { Logo } from './Logo';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', end: true },
@@ -12,7 +13,10 @@ export function Layout({ onSignOut }: { onSignOut: () => void }) {
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <span className={styles.brand}>Taskmaster</span>
+        <span className={styles.brand}>
+          <Logo size={26} />
+          Taskmaster
+        </span>
         <nav className={styles.nav} aria-label="Main">
           {NAV_ITEMS.map((item) => (
             <NavLink

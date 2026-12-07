@@ -30,13 +30,38 @@ See [PROGRESS.md](PROGRESS.md) for what's built so far, upcoming stages, and tes
 
 ## Scripts
 
-| Command              | What it does                          |
-| -------------------- | ------------------------------------- |
-| `npm run dev`        | Start the dev server with live reload |
-| `npm run build`      | Type-check and build for production   |
-| `npm test`           | Run unit tests once                   |
-| `npm run test:watch` | Re-run tests as files change          |
-| `npm run lint`       | Lint the code                         |
+| Command               | What it does                                                    |
+| --------------------- | --------------------------------------------------------------- |
+| `npm run dev`         | Start the dev server with live reload                           |
+| `npm run check`       | Type-check, lint, run unit tests and build: run before committing |
+| `npm run build`       | Type-check and build for production                             |
+| `npm test`            | Run unit tests once                                             |
+| `npm run test:watch`  | Re-run unit tests as files change                               |
+| `npm run test:e2e`    | Run the browser tests (needs a test account, see below)         |
+| `npm run screenshots` | Save screenshots of every screen to `e2e/screenshots/`          |
+| `npm run lint`        | Lint the code                                                   |
+
+## Browser tests
+
+The browser tests use [Playwright](https://playwright.dev) to drive the real app in Chromium
+against your Supabase project. They click through features and check the results.
+
+They sign in as a **separate test account**, so they never touch your own chores. Supabase's
+row level security keeps the two accounts' data apart. To set it up:
+
+1. In Supabase → Authentication → Users → **Add user**, create an account with an email and
+   password that you only use for testing (e.g. `you+taskmaster-test@gmail.com`). Tick
+   "Auto Confirm User" if it's offered.
+2. Add it to `.env.local`:
+   ```
+   E2E_EMAIL=you+taskmaster-test@gmail.com
+   E2E_PASSWORD=the-test-password
+   ```
+3. Run `npm run test:e2e`. The tests use your running `npm run dev` server, or start one.
+
+Each test creates its own category whose name starts with "E2E" and deletes it afterwards.
+After a failed run, `npx playwright show-report` shows what happened, including a trace you
+can step through.
 
 ## Project layout
 
@@ -46,6 +71,8 @@ src/
   storage/   Repository interface + Supabase implementation
   hooks/     React hooks that load data and keep it live
   auth/      sign-in
+  toast/     short messages at the bottom of the screen (e.g. Undo)
   components/, pages/
+e2e/                   browser tests (Playwright)
 supabase/migrations/   database schema, security policies and realtime setup
 ```

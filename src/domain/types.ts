@@ -15,10 +15,18 @@ export interface Interval {
   unit: IntervalUnit;
 }
 
+/**
+ * A step of a task, for the time it's currently due. Steps come back every time unless
+ * `once` is set, so a list can change from one time to the next (e.g. a grocery list).
+ */
 export interface Subtask {
   id: string;
   title: string;
   done: boolean;
+  /** Only for this time: the next time starts without it. */
+  once?: boolean;
+  /** A usual step left out this time only. It's hidden now and back next time. */
+  skipped?: boolean;
 }
 
 export interface Task {
@@ -36,7 +44,10 @@ export interface Task {
 export interface Completion {
   id: string;
   taskId: string;
+  /** The day the task was done. Can be changed afterwards, e.g. to yesterday. */
   completedOn: DateString;
   /** The due date this completion satisfied; null for completions recorded before it was tracked. */
   dueOn: DateString | null;
+  /** The day it was ticked off in the app, on this device's calendar. */
+  recordedOn: DateString;
 }

@@ -1,3 +1,4 @@
+import type { Cycle } from '../domain/recurrence';
 import type { TaskSchedule } from '../domain/tasks';
 import type { Category, Completion, DateString, Task } from '../domain/types';
 
@@ -40,8 +41,15 @@ export interface Repository {
    * Only a task's most recent completion can be undone.
    */
   undoCompletion(completionId: string): Promise<void>;
-  /** Completions made between two dates (inclusive), newest first. */
+  /** Completions done between two dates (inclusive), newest first. */
   listCompletions(range: { from: DateString; to: DateString }): Promise<Completion[]>;
+  /** Completions ticked off in the app at or after `since`, newest first. */
+  listCompletionsRecordedSince(since: Date): Promise<Completion[]>;
+  /**
+   * Changes the day a task was done. If it's the task's most recent completion, the task
+   * moves to `next`, the cycle counted from the new day.
+   */
+  setCompletionDate(completionId: string, completedOn: DateString, next: Cycle): Promise<void>;
 
   /** Subscribe to changes. Returns a function that unsubscribes. */
   onChange(listener: ChangeListener): () => void;

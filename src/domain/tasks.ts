@@ -1,9 +1,9 @@
 import { isDateString } from './dates';
 import { cycleAfterCompletion, type Cycle } from './recurrence';
+import { normalizeSubtask, SUBTASK_TITLE_MAX_LENGTH, subtasksForNextTime } from './subtasks';
 import type { Completion, DateString, Interval, IntervalUnit, Subtask, Task } from './types';
 
 export const TASK_NAME_MAX_LENGTH = 100;
-export const SUBTASK_TITLE_MAX_LENGTH = 200;
 export const NOTES_MAX_LENGTH = 1000;
 export const INTERVAL_MAX = 365;
 
@@ -80,7 +80,7 @@ export function validateTaskDraft(draft: TaskDraft, today: DateString): DraftVal
   }
 
   const subtasks = draft.subtasks
-    .map((s) => ({ ...s, title: s.title.trim() }))
+    .map((s) => normalizeSubtask({ ...s, title: s.title.trim() }))
     .filter((s) => s.title.length > 0);
   if (subtasks.some((s) => s.title.length > SUBTASK_TITLE_MAX_LENGTH)) {
     errors.subtasks = `Keep each step under ${SUBTASK_TITLE_MAX_LENGTH + 1} characters.`;
@@ -100,20 +100,14 @@ export function validateTaskDraft(draft: TaskDraft, today: DateString): DraftVal
   };
 }
 
-export function toggleSubtask(subtasks: readonly Subtask[], id: string): Subtask[] {
-  return subtasks.map((s) => (s.id === id ? { ...s, done: !s.done } : s));
-}
-
-/** True when the task has subtasks and every one is checked. */
-export function allSubtasksDone(subtasks: readonly Subtask[]): boolean {
-  return subtasks.length > 0 && subtasks.every((s) => s.done);
-}
-
-/** The task's schedule once it's completed: a new cycle from today, with every subtask unchecked. */
+/**
+ * The task's schedule once it's completed: a new cycle from that day, starting with the
+ * usual steps, unchecked. Steps that were only for this time are dropped.
+ */
 export function scheduleAfterCompletion(task: Task, completedOn: DateString): TaskSchedule {
   return {
     ...cycleAfterCompletion(completedOn, task.interval),
-    subtasks: task.subtasks.map((s) => ({ ...s, done: false })),
+    subtasks: subtasksForNextTime(task.subtasks),
   };
 }
 
@@ -123,8 +117,9 @@ export interface CompletedTask {
 }
 
 /**
- * Separates tasks completed today, which are shown crossed off under "Completed",
- * from the rest. Tomorrow they rejoin the open tasks at their next due date.
+ * Separates tasks ticked off today, which are shown crossed off under "Completed", from the
+ * rest. That includes ones ticked off today but dated earlier ("I did it yesterday"), so they
+ * stay in view. Tomorrow they rejoin the open tasks at their next due date.
  * `completions` must be newest first; completed tasks keep that order.
  */
 export function splitCompletedToday(
@@ -134,7 +129,7 @@ export function splitCompletedToday(
 ): { open: Task[]; completed: CompletedTask[] } {
   const latestToday = new Map<string, Completion>();
   for (const completion of completions) {
-    if (completion.completedOn === today && !latestToday.has(completion.taskId)) {
+    if (completion.recordedOn === today && !latestToday.has(completion.taskId)) {
       latestToday.set(completion.taskId, completion);
     }
   }

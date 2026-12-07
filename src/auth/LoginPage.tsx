@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Logo } from '../components/Logo';
 import styles from './LoginPage.module.css';
 
 export function LoginPage({ client }: { client: SupabaseClient }) {
@@ -21,7 +22,10 @@ export function LoginPage({ client }: { client: SupabaseClient }) {
   return (
     <main className={styles.page}>
       <form className={styles.card} onSubmit={handleSubmit}>
-        <h1 className={styles.title}>Taskmaster</h1>
+        <h1 className={styles.title}>
+          <Logo size={34} />
+          Taskmaster
+        </h1>
         <p className={styles.subtitle}>Sign in to see your chores on every device.</p>
 
         <label className="field">

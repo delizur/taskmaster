@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { fromDateString } from '../domain/dates';
 import { splitCompletedToday, type CompletedTask } from '../domain/tasks';
 import type { DateString, Task } from '../domain/types';
 import type { Repository, TableName } from '../storage/Repository';
@@ -8,7 +9,7 @@ const TABLES: readonly TableName[] = ['tasks', 'completions'];
 const NONE = { open: [] as Task[], completed: [] as CompletedTask[] };
 
 /**
- * Tasks split into open ones (soonest due first) and ones completed today (newest first),
+ * Tasks split into open ones (soonest due first) and ones ticked off today (newest first),
  * kept up to date as they change on any device. Without a categoryId, covers every category.
  */
 export function useTaskList(categoryId: string | undefined, today: DateString) {
@@ -16,7 +17,8 @@ export function useTaskList(categoryId: string | undefined, today: DateString) {
     async (repository: Repository) => {
       const [tasks, completions] = await Promise.all([
         repository.listTasks({ categoryId }),
-        repository.listCompletions({ from: today, to: today }),
+        // ticked off since this device's midnight
+        repository.listCompletionsRecordedSince(fromDateString(today)),
       ]);
       return splitCompletedToday(tasks, completions, today);
     },

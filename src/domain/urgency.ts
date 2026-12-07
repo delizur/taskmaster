@@ -1,5 +1,4 @@
-import { differenceInCalendarDays } from 'date-fns';
-import { formatShortDate, fromDateString } from './dates';
+import { daysBetween, formatShortDate } from './dates';
 import type { Cycle } from './recurrence';
 import type { DateString } from './types';
 
@@ -12,10 +11,6 @@ export const URGENCY_LABELS: Record<Urgency, string> = {
   orange: 'Due soon',
   red: 'Overdue',
 };
-
-function daysBetween(from: DateString, to: DateString): number {
-  return differenceInCalendarDays(fromDateString(to), fromDateString(from));
-}
 
 /**
  * How urgent a task is, from the share of its cycle that is left:
@@ -31,6 +26,14 @@ export function getUrgency({ cycleStart, dueDate }: Cycle, today: DateString): U
   if (share > 0.5) return 'green';
   if (share >= 0.25) return 'yellow';
   return 'orange';
+}
+
+/** e.g. "Done today", "Done yesterday", "Done Sat, Dec 5". */
+export function describeDone(completedOn: DateString, today: DateString): string {
+  const days = daysBetween(completedOn, today);
+  if (days === 0) return 'Done today';
+  if (days === 1) return 'Done yesterday';
+  return `Done ${formatShortDate(completedOn, today)}`;
 }
 
 /** e.g. "Due today", "Due in 3 days", "2 days overdue", "Due Mon, Jan 5". */

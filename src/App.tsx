@@ -23,7 +23,7 @@ export function App({ client }: { client: SupabaseClient }) {
       <ToastHost>
         <BrowserRouter>
           <Routes>
-            <Route element={<Layout onSignOut={() => void client.auth.signOut()} />}>
+            <Route element={<Layout onSignOut={() => void client.auth.signOut({ scope: 'local' })} />}>
               <Route index element={<HomePage />} />
               <Route path="chores" element={<ChoresPage />} />
               <Route path="chores/:categoryId" element={<ChoresPage />} />

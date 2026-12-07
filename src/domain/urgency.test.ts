@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeDue, getUrgency } from './urgency';
+import { describeDone, describeDue, getUrgency } from './urgency';
 
 // A 20-day cycle makes the percentages easy to read: each day is 5%.
 const cycle = { cycleStart: '2026-12-01', dueDate: '2026-12-21' };
@@ -60,5 +60,16 @@ describe('describeDue', () => {
   it('gives the date for anything two weeks or more away', () => {
     expect(describeDue('2026-12-20', today)).toBe('Due Sun, Dec 20');
     expect(describeDue('2027-01-05', today)).toBe('Due Tue, Jan 5, 2027');
+  });
+});
+
+describe('describeDone', () => {
+  const today = '2026-12-06';
+
+  it('says today, yesterday, or the date', () => {
+    expect(describeDone('2026-12-06', today)).toBe('Done today');
+    expect(describeDone('2026-12-05', today)).toBe('Done yesterday');
+    expect(describeDone('2026-12-01', today)).toBe('Done Tue, Dec 1');
+    expect(describeDone('2025-12-20', today)).toBe('Done Sat, Dec 20, 2025');
   });
 });
