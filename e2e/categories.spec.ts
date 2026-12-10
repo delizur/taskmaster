@@ -10,7 +10,7 @@ test('adds, rejects duplicates, renames and deletes a category', async ({ page }
   await page.goto('/chores');
 
   // add
-  await page.getByRole('button', { name: '+ Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add a category' }).click();
   const addDialog = page.getByRole('dialog', { name: 'New category' });
   await addDialog.getByLabel('Name').fill(name);
   await addDialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -19,7 +19,7 @@ test('adds, rejects duplicates, renames and deletes a category', async ({ page }
   await expect(tabs.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
 
   // the same name in another case is rejected
-  await page.getByRole('button', { name: '+ Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add a category' }).click();
   await addDialog.getByLabel('Name').fill(name.toLowerCase());
   await addDialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(addDialog.getByRole('alert')).toContainText('already have a category');
@@ -38,7 +38,7 @@ test('adds, rejects duplicates, renames and deletes a category', async ({ page }
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: `Delete “${renamed}”?` });
   await expect(confirm).toContainText('has no tasks');
-  await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Delete category' }).click();
   await expect(tabs.getByRole('link', { name: renamed })).toHaveCount(0);
   // falls back to the first category
   await expect(tabs.getByRole('link').first()).toHaveAttribute('aria-current', 'page');

@@ -1,50 +1,67 @@
-/* Colors of tasks on the calendar: urgency while due, otherwise their kind. */
-.green {
-  --tone: var(--color-urgency-green);
-}
-.yellow {
-  --tone: var(--color-urgency-yellow);
-}
-.orange {
-  --tone: var(--color-urgency-orange);
-}
-.red {
-  --tone: var(--color-urgency-red);
-}
-.upcoming,
-.estimated {
-  --tone: var(--color-upcoming);
-}
-.done {
-  --tone: var(--color-urgency-green);
-}
-.missed {
-  --tone: var(--color-border-strong);
-}
+/* The calendar: a wall calendar (white card, masking tape, pencil grid lines) for the month
+   and week, and the day on the page's lined paper. What's due or done is a sticky note;
+   later dates are pencilled in. See "Calendar" in DESIGN.md. */
 
-/* A task on a day: its name with a colored edge. Opens the task. */
-.chip {
+/* The wall calendar ------------------------------------------------------------------- */
+
+.wall {
   position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  min-width: 0;
-  padding: 1px var(--space-1) 1px 6px;
-  border: none;
-  border-left: 3px solid var(--tone);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--tone) 14%, white);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.75rem;
-  line-height: 1.4;
-  text-align: left;
-  cursor: pointer;
+  margin-top: 20px;
+  background: var(--card);
+  filter: drop-shadow(0 5px 5px rgb(28 25 23 / 0.28)) drop-shadow(0 1px 1px rgb(28 25 23 / 0.15));
 }
 
-.chip:hover {
-  filter: brightness(0.95);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 60%, transparent);
+/* beige masking tape: one strip at the top centre on phones, one at each top corner on wider
+   screens */
+.masking {
+  position: absolute;
+  z-index: 2;
+  width: 96px;
+  height: 22px;
+  background: rgb(231 220 196 / 0.92);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  pointer-events: none;
+}
+
+.maskingCentre {
+  top: -11px;
+  left: calc(50% - 48px);
+  rotate: -2deg;
+}
+
+.maskingLeft,
+.maskingRight {
+  top: -14px;
+  width: 80px;
+}
+
+/* across the corners, mostly off the card */
+.maskingLeft {
+  left: -46px;
+  rotate: -40deg;
+}
+
+.maskingRight {
+  right: -46px;
+  rotate: 40deg;
+}
+
+@media (min-width: 721px) {
+  /* room for the corner tape under the Month / Week / Day tabs */
+  .wall {
+    margin-top: 30px;
+  }
+
+  .maskingCentre {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .maskingLeft,
+  .maskingRight {
+    display: none;
+  }
 }
 
 /* a whole day, behind its tasks: opens the day */
@@ -52,175 +69,315 @@
   position: absolute;
   inset: 0;
   width: 100%;
+  padding: 0;
   border: none;
   background: none;
   cursor: pointer;
 }
 
 .cellButton:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--text);
   outline-offset: -2px;
 }
 
+/* labels inside a day let clicks through to it */
+.dayNumber,
+.marks,
+.nothing,
+.weekDayHeading {
+  pointer-events: none;
+}
+
+/* the date, handwritten; today's is circled by hand in ink */
+.dayNumber {
+  position: relative;
+  display: inline-block;
+  align-self: flex-start;
+  min-width: 1ch;
+  padding: 0 3px;
+  font-family: var(--font-hand);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.todayLoop {
+  position: absolute;
+  top: calc(50% - 14px);
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 28px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Entries in the week and the desktop month ---------------------------------------------- */
+
+.chip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
 .chipName {
-  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chip.estimated {
-  border-left-style: dashed;
-  background: none;
-  color: var(--color-text-muted);
+/* due or done: a small sticky note */
+.chip.due,
+.chip.done {
+  padding: 1px 6px 0 9px;
+  background: var(--note);
+  box-shadow: 0 1px 2px rgb(28 25 23 / 0.28);
+  font-weight: 700;
 }
 
-.chip.upcoming {
-  background: color-mix(in srgb, var(--tone) 12%, white);
+.chip.due:hover,
+.chip.done:hover {
+  background: color-mix(in srgb, var(--note) 88%, white);
+}
+
+/* a due task's urgency, on a tab of tape over the note's left edge */
+.tab {
+  position: absolute;
+  top: calc(50% - 7px);
+  left: -4px;
+  width: 9px;
+  height: 14px;
+  background: var(--tape);
+  opacity: 0.94;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.18);
+  rotate: -8deg;
+}
+
+.chip.done {
+  opacity: 0.8;
 }
 
 .chip.done .chipName,
 .chip.missed .chipName {
   text-decoration: line-through;
-  color: var(--color-text-muted);
 }
 
+/* (written so, to outweigh the stamp's own size) */
+.chip > svg.miniStamp {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding-left: 3px;
+}
+
+/* pencilled in: a set date, an estimate ("Vacuum?") lighter, a missed date crossed out */
+.chip.setDate {
+  color: #78716c;
+}
+
+.chip.estimate,
 .chip.missed {
-  background: var(--color-hover);
+  color: #a8a29e;
 }
 
-/* Month ----------------------------------------------------------------------------- */
+.chip.setDate:hover,
+.chip.estimate:hover,
+.chip.missed:hover {
+  color: var(--text-muted);
+}
+
+.missedWord {
+  flex-shrink: 0;
+  margin-left: 4px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Month ------------------------------------------------------------------------------ */
 
 .month {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-top: 1px solid var(--color-border);
-  border-left: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-surface);
 }
 
 .weekday {
-  padding: var(--space-1) var(--space-2);
-  border-right: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  padding: 8px 6px 6px;
+  border-bottom: 1px solid #d6d3d1;
+  color: #78716c;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .cell {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-height: 96px;
-  padding: var(--space-1);
-  border: none;
-  border-right: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
+  gap: 5px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 5px 6px 8px;
+  border-right: 1px solid #e7e5e4;
+  border-bottom: 1px solid #e7e5e4;
+}
+
+.cell:nth-child(7n) {
+  border-right: none;
+}
+
+.cell:nth-last-child(-n + 7) {
+  border-bottom: none;
 }
 
 .cell:has(.cellButton:hover) {
-  background: var(--color-hover);
+  background: color-mix(in srgb, var(--note) 14%, white);
 }
 
-.cell.otherMonth {
-  background: var(--color-bg);
-  color: var(--color-text-muted);
+/* days outside the month, faded */
+.otherMonth > :not(.cellButton) {
+  opacity: 0.42;
 }
 
-.dayNumber {
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-/* labels inside a day let clicks through to it */
-.dayNumber,
-.more,
-.dots,
-.nothing,
-.weekDayHeading {
-  pointer-events: none;
-}
-
-.today .dayNumber {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.6em;
-  height: 1.6em;
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: white;
-}
-
-.cell .dayNumber {
-  align-self: flex-start;
-  padding: 0 2px;
-}
-
-.chips {
+.entries {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 5px;
   min-width: 0;
 }
 
+/* "+3 more", pencilled: opens the day */
 .more {
-  padding-left: 6px;
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: #78716c;
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
 }
 
-/* on phones, dots stand in for the chips */
-.dots {
+.more:hover,
+.more:focus-visible {
+  color: var(--ink);
+  text-decoration: underline dotted #a8a29e;
+  text-underline-offset: 3px;
+}
+
+/* on phones, marks stand in for the entries */
+.marks {
   display: none;
   flex-wrap: wrap;
+  align-items: center;
   gap: 3px;
-  padding: 0 2px;
+  margin-top: auto;
 }
 
-.dot {
+.mark {
+  display: block;
+  flex-shrink: 0;
+}
+
+.dueMark {
+  width: 12px;
+  height: 6px;
+  background: var(--tape);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.18);
+  rotate: -8deg;
+}
+
+.tickMark {
+  width: 12px;
+  height: 11px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.setDateMark,
+.estimateMark {
   width: 7px;
   height: 7px;
-  border-radius: 999px;
-  background: var(--tone);
+  border-radius: 50%;
 }
 
-.dot.estimated {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--tone);
+.setDateMark {
+  background: #a8a29e;
+}
+
+.estimateMark {
+  border: 1.5px solid #a8a29e;
+}
+
+.crossMark {
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: #a8a29e;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.moreMarks {
+  color: #78716c;
+  font-family: var(--font-hand);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 @media (max-width: 720px) {
+  .weekday {
+    padding: 6px 4px 5px;
+    font-size: 11px;
+  }
+
   .cell {
-    min-height: 52px;
-    align-items: center;
+    gap: 2px;
+    min-height: 58px;
+    padding: 4px 3px 5px 4px;
   }
 
-  .cell .dayNumber {
-    align-self: center;
+  .dayNumber {
+    font-size: 21px;
   }
 
-  .chips {
+  .entries {
     display: none;
   }
 
-  .dots {
+  .marks {
     display: flex;
-    justify-content: center;
-  }
-
-  .weekday {
-    padding: var(--space-1) 0;
-    text-align: center;
   }
 }
 
-/* Week ------------------------------------------------------------------------------ */
+/* Week ------------------------------------------------------------------------------- */
 
 .week {
   display: grid;
@@ -228,45 +385,39 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--color-surface);
 }
 
 .weekDay {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 8px;
   min-width: 0;
-  min-height: 160px;
-  padding: var(--space-2) var(--space-1);
+  min-height: 200px;
+  padding: 0 6px 10px;
 }
 
 .weekDay + .weekDay {
-  border-left: 1px solid var(--color-border);
+  border-left: 1px solid #e7e5e4;
+}
+
+.weekDay:has(.cellButton:hover) {
+  background: color-mix(in srgb, var(--note) 14%, white);
 }
 
 .weekDayHeading {
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-1);
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 -6px;
+  padding: 8px 6px 4px;
+  border-bottom: 1px solid #d6d3d1;
 }
 
-.weekDay:has(.cellButton:hover) {
-  background: var(--color-hover);
-}
-
-.weekDayHeading .dayNumber {
-  color: var(--color-text);
-}
-
-.today .weekDayHeading .dayNumber {
-  color: white;
+.weekdayName {
+  color: #78716c;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .weekEntries {
@@ -275,15 +426,38 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.weekEntries .chip {
+  font-size: 19px;
+}
+
+.weekEntries .chip > svg.miniStamp {
+  width: 26px;
+  height: 26px;
+  margin-block: -4px;
+}
+
+/* small notes tilt a little, alternating */
+.weekEntries li:nth-child(odd) > :is(.due, .done) {
+  rotate: -0.6deg;
+}
+
+.weekEntries li:nth-child(even) > :is(.due, .done) {
+  rotate: 0.6deg;
 }
 
 .nothing {
-  padding: 0 var(--space-1);
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
+  color: #a8a29e;
+  font-family: var(--font-hand);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
+/* phones: a row per day, the weekday and date in a column on the left */
 @media (max-width: 720px) {
   .week {
     grid-template-columns: 1fr;
@@ -292,18 +466,34 @@
   .weekDay {
     flex-direction: row;
     align-items: flex-start;
+    gap: 6px;
     min-height: 0;
-    padding: var(--space-2);
+    padding: 10px 12px 10px 0;
   }
 
   .weekDay + .weekDay {
     border-left: none;
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid #e7e5e4;
   }
 
   .weekDayHeading {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
     flex-shrink: 0;
-    width: 4.5rem;
+    width: 58px;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  .weekdayName {
+    font-size: 11px;
+  }
+
+  .weekDayHeading .dayNumber {
+    align-self: center;
+    font-size: 21px;
   }
 
   .weekEntries,
@@ -314,78 +504,240 @@
   }
 
   .weekEntries .chip {
-    font-size: 0.85rem;
+    font-size: 21px;
   }
 }
 
-/* Day ------------------------------------------------------------------------------- */
+/* The key ------------------------------------------------------------------------------ */
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyMark {
+  display: none;
+}
+
+.keySample {
+  display: inline-flex;
+}
+
+.keySample .chip {
+  width: auto;
+  font-size: 19px;
+  cursor: default;
+}
+
+.keySample .chip.due,
+.keySample .chip.done {
+  min-width: 0;
+}
+
+/* where the sample is shown, it says the word already */
+.keyLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the phone month shows the marks instead */
+@media (max-width: 720px) {
+  .keyMarks {
+    gap: 4px 16px;
+    font-size: 19px;
+  }
+
+  .keyMarks .keyMark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 12px;
+  }
+
+  .keyMarks .keySample {
+    display: none;
+  }
+
+  .keyMarks .keyLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
+/* Day: on the page's 32px lines. Every card is two lines tall, with an empty line between
+   cards. ----------------------------------------------------------------------------- */
 
 .agenda {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 32px 0 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 32px;
 }
 
-/* a later repeat or a missed date: lighter than a task card */
+/* notes tilt one way, then the other */
+.agenda > li:nth-child(even) {
+  --note-tilt: 0.6deg;
+}
+
+/* a later date or a missed one: pencilled in, an outline with no fill. It doesn't tilt, so
+   its text stays on the lines. The outline doesn't add to its height, as a border would. */
 .later {
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border: 1px dashed var(--color-border-strong);
-  border-left: 5px solid var(--tone);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  --later-tape: #d6d3d1;
+  position: relative;
+  height: 64px;
+  padding: 0 12px 0 14px;
+  outline: 1.5px solid #a8a29e;
+  outline-offset: -1.5px;
+}
+
+.later.estimate {
+  --later-tape: #f3e8c8;
+  outline-style: dashed;
 }
 
 .later.missed {
-  background: var(--color-hover);
+  --later-tape: #e7e5e4;
 }
 
-.later.upcoming:not(.estimated) {
-  border-style: solid;
+.laterTape {
+  position: absolute;
+  top: -10px;
+  left: 18px;
+  padding: 3px 10px;
+  background: var(--later-tape);
+  opacity: 0.94;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  rotate: -3deg;
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
-.laterTitle {
+/* each of the two lines: text sits on the rule at its bottom */
+.laterLine {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-end;
   gap: var(--space-2);
+  height: 32px;
+  min-width: 0;
 }
 
-.laterTitle h3 {
+.laterName {
+  flex: 1;
+  display: flex;
+  min-width: 0;
   margin: 0;
-  font-size: 1rem;
-  overflow-wrap: anywhere;
+  font-family: var(--font-hand);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-muted);
 }
 
-.missed .laterTitle h3 {
-  color: var(--color-text-muted);
+.laterName > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.missed .laterName > span:first-child {
   text-decoration: line-through;
 }
 
+.laterEdit {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.laterEdit::before,
+.category::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
 .laterMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-1);
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
+  justify-content: flex-start;
+  /* Inter's line box leaves more room under the text than Caveat's: down to the rule */
+  translate: 0 2px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .category {
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--color-hover);
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
-  font-size: 0.8rem;
-  font-weight: 500;
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  flex-shrink: 4;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.6);
+  border: 1px solid rgb(28 25 23 / 0.25);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
   text-decoration: none;
 }
 
-.status {
-  font-weight: 600;
-  color: var(--color-text);
+.category:hover {
+  border-color: var(--text);
+}
+
+.categoryName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.laterDetail {
+  flex-shrink: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

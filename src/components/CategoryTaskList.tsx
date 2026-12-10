@@ -1,41 +1,50 @@
-import { useState } from 'react';
 import { useTaskList } from '../hooks/useTaskList';
 import { useToday } from '../hooks/useToday';
-import styles from './CategoryTaskList.module.css';
+import { BigStamp, FirstTaskOutline } from './EmptyState';
 import { TaskFormDialog } from './TaskFormDialog';
+import { LoadError, LoadingNotes } from './LoadState';
 import { TaskList } from './TaskList';
 
 /**
  * A category's tasks: open ones soonest due first, then the ones completed today,
- * crossed off under "Completed". Includes adding tasks to the category.
+ * crossed off under "Completed". `adding` opens the new task form (from "+ Add task" in the
+ * page's heading row, or the outline where the first task goes).
  */
-export function CategoryTaskList({ categoryId }: { categoryId: string }) {
+export function CategoryTaskList({
+  categoryId,
+  adding,
+  onAdding,
+}: {
+  categoryId: string;
+  adding: boolean;
+  onAdding: (adding: boolean) => void;
+}) {
   const today = useToday();
-  const { open, completed, loading, error } = useTaskList(categoryId, today);
-  const [adding, setAdding] = useState(false);
+  const { open, completed, ...status } = useTaskList(categoryId, today);
+  const { loading, error } = status;
 
   return (
     <>
-      <button type="button" className={`button primary ${styles.add}`} onClick={() => setAdding(true)}>
-        + Add task
-      </button>
-
       {loading ? (
-        <p className="muted">Loading…</p>
+        <LoadingNotes label="Loading your tasks" />
       ) : error ? (
-        <p className="error">{error}</p>
+        <LoadError heading="Your tasks didn’t load." back="They’ll appear here as soon as it’s back." status={status} />
       ) : (
         <TaskList
           open={open}
           completed={completed}
           today={today}
-          emptyMessage={
-            completed.length > 0 ? 'All done here for now.' : 'No tasks yet. Add one to start tracking it.'
+          empty={
+            completed.length > 0 ? (
+              <BigStamp words="ALL DONE">Nothing left here for now.</BigStamp>
+            ) : (
+              <FirstTaskOutline onClick={() => onAdding(true)} />
+            )
           }
         />
       )}
 
-      {adding && <TaskFormDialog categoryId={categoryId} today={today} onClose={() => setAdding(false)} />}
+      {adding && <TaskFormDialog categoryId={categoryId} today={today} onClose={() => onAdding(false)} />}
     </>
   );
 }

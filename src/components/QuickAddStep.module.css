@@ -1,30 +1,141 @@
+/* Written on the note's lines, three of them: the new step, "This time · Every time", done */
 .form {
+  margin: 0;
+}
+
+.entry {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-2);
-  margin-top: var(--space-2);
 }
 
-.title,
-.repeat {
-  font: inherit;
-  font-size: 0.9rem;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+/* where the new step's box will be */
+.emptyBox {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-bottom: 5px;
+  opacity: 0.4;
 }
 
-/* the field takes the row; the controls wrap underneath it on narrow cards */
+.emptyBox path {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2.5;
+}
+
+/* the new step, on a dotted pen line that sits on the note's rule */
 .title {
-  flex: 1 1 12rem;
+  flex: 1;
   min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-bottom: 2px dotted #78716c;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 23px;
+  font-weight: 700;
 }
 
-.controls {
+.title::placeholder {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.title:focus-visible {
+  outline: none;
+  border-bottom-color: var(--text);
+}
+
+/* a small white sticker */
+.add,
+.done {
+  flex-shrink: 0;
+  width: 56px;
+  padding: 0;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.add {
+  align-self: center;
+  height: 26px;
+  border: 2px solid var(--text);
+  background: var(--card);
+  box-shadow: 2px 2px 0 var(--text);
+  rotate: -2deg;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.add:active:not(:disabled) {
+  translate: 1px 1px;
+  box-shadow: 1px 1px 0 var(--text);
+}
+
+.add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* This time · Every time */
+.picks {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding-left: 26px;
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pick {
+  position: relative;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+/* the radio is invisible but covers its word */
+.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pick:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+.current {
+  color: var(--ink);
+}
+
+/* "done", under Add, on a line of its own without a rule */
+.doneLine {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 32px;
+}
+
+.done {
+  height: 32px;
+  border: none;
+  background: none;
+  font-size: 20px;
+}
+
+.done:hover {
+  text-decoration: underline;
 }

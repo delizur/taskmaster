@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Dialog, DialogActions } from './Dialog';
 
-/** Asks the user to confirm a destructive action. */
+/**
+ * Asks the user to confirm a destructive action, on a white index card with "Can't be undone"
+ * tape. `confirmLabel` names the action, e.g. "Delete category".
+ */
 export function ConfirmDialog({
   title,
   children,
@@ -31,7 +34,7 @@ export function ConfirmDialog({
   }
 
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={title} kind="warning" onClose={onClose}>
       {children}
       {error && (
         <p className="error" role="alert">
@@ -39,10 +42,10 @@ export function ConfirmDialog({
         </p>
       )}
       <DialogActions>
-        <button type="button" className="button" onClick={onClose} autoFocus>
+        <button type="button" className="button text" onClick={onClose} autoFocus>
           Cancel
         </button>
-        <button type="button" className="button danger" onClick={handleConfirm} disabled={working}>
+        <button type="button" className="button sticker" onClick={handleConfirm} disabled={working}>
           {working ? 'Working…' : confirmLabel}
         </button>
       </DialogActions>

@@ -1,112 +1,218 @@
-.editor {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
+/* Steps in the task form: one per line, handwritten on a dotted line that stops before the
+   step's arrow */
+.list {
   margin: 0;
   padding: 0;
-  border: none;
+  list-style: none;
+}
+
+.step {
+  gap: 6px;
+}
+
+.stepText {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border-bottom: 2px dotted var(--line-dashed);
+  cursor: text;
+}
+
+.stepText:focus-within {
+  border-bottom-style: solid;
+  border-bottom-color: var(--text);
+}
+
+/* Sizes the step to its text: a hidden copy of the text sets the width, with a little room
+   on the right for handwriting that leans past the last letter (an input would clip it). */
+.sizer {
+  display: inline-grid;
+  flex: 0 1 auto;
   min-width: 0;
 }
 
-.editor legend {
-  padding: 0;
-  margin-bottom: var(--space-1);
-  font-weight: 500;
-}
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.row {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.title,
-.repeat {
-  font: inherit;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+.sizer::after {
+  content: attr(data-value) ' ';
+  grid-area: 1 / 1;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
 }
 
 .title {
-  flex: 1;
-  min-width: 0;
-}
-
-/* "Every time" / "This time" */
-.repeat {
-  flex-shrink: 0;
-  width: 7.5rem;
-  font-size: 0.875rem;
-}
-
-/* Asks whether removing a usual step is just for this time */
-.confirmRemove {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-1);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  font-size: 0.9rem;
-}
-
-.confirmButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-/* A usual step left out this time only */
-.skippedRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-height: 36px;
-  padding: 0 var(--space-2);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-md);
-}
-
-.skippedTitle {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
-  overflow-wrap: anywhere;
-}
-
-.skippedNote {
-  flex: 1;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.remove {
-  flex-shrink: 0;
-  width: 32px;
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 3ch;
+  height: 28px;
+  padding: 6px 0 0;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: 0;
   background: none;
-  color: var(--color-text-muted);
-  font-size: 1.2rem;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.title::placeholder {
+  color: #a8a29e;
+  font-weight: 600;
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+/* pencilled after the step */
+.onceTag {
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding-bottom: 3px;
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* the arrow that opens the step's options: points down, in ink, when open */
+.optionsButton {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 26px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
   cursor: pointer;
 }
 
-.remove:hover {
-  background: var(--color-hover);
-  color: var(--color-danger);
+.optionsButton::before {
+  content: '';
+  position: absolute;
+  inset: -7px -9px;
+}
+
+.open {
+  color: var(--ink);
+}
+
+.open svg {
+  rotate: 90deg;
+}
+
+/* The options, indented under the step */
+.options {
+  padding-left: 12px;
+}
+
+.removeToggle,
+.skip,
+.deleteForGood,
+.restore,
+.addStep {
+  position: relative;
+  padding: 0 0 2px;
+  border: none;
+  background: none;
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* a 44px tap area without moving the words off their line */
+.removeToggle::before,
+.skip::before,
+.deleteForGood::before,
+.restore::before,
+.addStep::before {
+  content: '';
+  position: absolute;
+  inset: -12px -4px -6px;
+}
+
+.removeToggle {
+  color: var(--text-muted);
+}
+
+/* (only where there's a pointer: on a touchscreen the hover stays after a tap) */
+@media (hover: hover) {
+  .removeToggle:hover,
+  .skip:hover,
+  .deleteForGood:hover,
+  .restore:hover,
+  .addStep:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.removeChoices {
+  padding-left: 14px;
+}
+
+.skip {
+  color: var(--text);
+}
+
+.comesBack,
+.skippedNote {
+  padding-bottom: 3px;
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.comesBack {
+  color: var(--text-muted);
+}
+
+.deleteForGood {
+  color: var(--danger);
+}
+
+/* A step skipped this time: in pencil, crossed out, with "restore" on the right */
+.skipped {
+  gap: 8px;
+}
+
+.skippedTitle {
+  min-width: 0;
+  overflow: hidden;
+  padding-bottom: 1px;
+  color: #a8a29e;
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: line-through;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skippedNote {
+  flex-shrink: 0;
+  color: #a8a29e;
+}
+
+.restore {
+  margin-left: auto;
+  color: var(--ink);
+}
+
+.addStep {
+  color: var(--ink);
 }

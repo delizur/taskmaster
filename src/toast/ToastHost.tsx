@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { DoneStamp } from '../components/TaskCheck';
 import { ToastContext, type ToastOptions } from './ToastContext';
 import styles from './ToastHost.module.css';
 
@@ -41,7 +42,11 @@ export function ToastHost({ children }: { children: ReactNode }) {
       <div className={styles.region} role="status" aria-live="polite" aria-label="Notifications">
         {toast && (
           <div key={toast.key} className={`${styles.toast} ${toast.tone === 'error' ? styles.error : ''}`}>
-            <span>{toast.message}</span>
+            {toast.tone === 'error' && <span className={styles.tape}>Couldn’t save</span>}
+            {toast.stamp && <DoneStamp small />}
+            <p className={styles.text}>
+              {toast.lead && <strong>{toast.lead}</strong>} {toast.message}
+            </p>
             {toast.action && (
               <button type="button" className={styles.action} onClick={() => void runAction()}>
                 {toast.action.label}
@@ -53,7 +58,9 @@ export function ToastHost({ children }: { children: ReactNode }) {
               aria-label="Dismiss"
               onClick={() => setToast(null)}
             >
-              ×
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
             </button>
           </div>
         )}

@@ -1,64 +1,80 @@
+/* A task is a sticky note in the theme's color: square corners, the bottom-right corner folded
+   up (the cut part shows the paper through), a soft shadow that follows the cut, and a slight
+   tilt that alternates down a list. Its urgency is on a strip of tape at the top. */
 .card {
-  --urgency: var(--color-urgency-green);
+  --tape: var(--tape-green);
+  --fold-size: 20px;
+  position: relative;
   display: flex;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-left: 5px solid var(--urgency);
-  border-radius: var(--radius-md);
+  gap: var(--space-2);
+  padding: 20px 12px 14px 14px;
+  background: linear-gradient(315deg, transparent calc(var(--fold-size) / 1.4142), var(--note) 0);
+  color: var(--text);
+  filter: drop-shadow(0 5px 5px rgb(28 25 23 / 0.28)) drop-shadow(0 1px 1px rgb(28 25 23 / 0.15));
+  /* the list it's in sets the tilt, varying it from note to note */
+  transform: rotate(var(--note-tilt, -0.6deg));
+}
+
+/* the fold */
+.card::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--fold-size);
+  height: var(--fold-size);
+  background: linear-gradient(315deg, transparent 50%, var(--fold) 50%);
 }
 
 .green {
-  --urgency: var(--color-urgency-green);
+  --tape: var(--tape-green);
 }
 .yellow {
-  --urgency: var(--color-urgency-yellow);
+  --tape: var(--tape-yellow);
 }
 .orange {
-  --urgency: var(--color-urgency-orange);
+  --tape: var(--tape-orange);
 }
 .red {
-  --urgency: var(--color-urgency-red);
+  --tape: var(--tape-red);
 }
 /* a one-off without a due date isn't urgent at all */
 .noDueDate {
-  --urgency: var(--color-border-strong);
+  --tape: var(--tape-none);
 }
 
+.tape {
+  position: absolute;
+  top: -10px;
+  left: 18px;
+  padding: 3px 10px;
+  background: var(--tape);
+  opacity: 0.94;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  transform: rotate(-3deg);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The check circle (or the DONE stamp), in a 44px button */
 .check {
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  margin-top: 2px;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0 0 -6px;
   display: grid;
   place-items: center;
   padding: 0;
-  border: 2px solid var(--urgency);
+  border: none;
   border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--urgency);
+  background: none;
   cursor: pointer;
-}
-
-.check svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.35;
-}
-
-.check:hover:not(:disabled) {
-  background: var(--urgency);
-  color: white;
-}
-
-.check:hover:not(:disabled) svg {
-  opacity: 1;
 }
 
 .check:disabled {
@@ -79,9 +95,47 @@
 }
 
 .name {
-  margin: 4px 0 0;
-  font-size: 1rem;
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
   overflow-wrap: anywhere;
+}
+
+/* Small text buttons: at least 44px to tap, though only the text is drawn */
+.edit,
+.counter,
+.metaButton,
+.category {
+  position: relative;
+}
+
+.edit::before,
+.counter::before,
+.metaButton::before,
+.category::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+.edit {
+  flex-shrink: 0;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .meta {
@@ -89,52 +143,53 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-1);
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-on-note);
 }
 
+/* the task's category, where tasks from several are listed together */
 .category {
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--color-hover);
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
-  font-size: 0.8rem;
-  font-weight: 500;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.6);
+  border: 1px solid rgb(28 25 23 / 0.25);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
   text-decoration: none;
 }
 
 .category:hover {
-  border-color: var(--color-border-strong);
+  border-color: var(--text);
 }
 
 .notes {
   margin: var(--space-2) 0 0;
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
+  font-size: 13px;
+  font-style: italic;
+  color: #44403c;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
-/* Small buttons in the meta line: the "1/3 steps" counter that shows or hides the steps,
-   and "Done today" on completed tasks, which changes the date. */
+/* "Done today" on completed tasks, a small button that changes the date */
 .metaButton {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 1px var(--space-2) 1px 4px;
-  border: 1px solid var(--color-border);
+  padding: 0 var(--space-2) 0 4px;
+  border: 1px solid rgb(28 25 23 / 0.35);
   border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+  background: rgb(255 255 255 / 0.55);
+  color: var(--text-on-note);
   font: inherit;
   cursor: pointer;
 }
 
 .metaButton:hover {
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
+  border-color: var(--text);
+  color: var(--text);
 }
 
 .metaButton svg {
@@ -148,119 +203,219 @@
   transition: transform 150ms ease;
 }
 
-.metaButton[aria-expanded='true'] svg {
+/* "▸ 1/4 steps", handwritten: shows or hides the steps */
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+button.counter {
+  cursor: pointer;
+}
+
+.counter svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 150ms ease;
+}
+
+.counter[aria-expanded='true'] svg {
   transform: rotate(90deg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .metaButton svg {
-    transition: none;
-  }
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .counter svg {
+  transition: none;
 }
 
-.subtasks {
+/* The steps and "+ add step", written on ruled lines that run across the note, from its left
+   edge (under the check) to the right of the text. */
+.lines {
+  --lines-indent: 60px; /* the note's padding, the check's column and the gap after it */
+  margin: 4px 0 0 calc(-1 * var(--lines-indent));
+}
+
+.lines :global(.note-line) {
+  padding-left: var(--lines-indent);
+}
+
+.steps {
   list-style: none;
-  margin: var(--space-2) 0 0;
+  margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
-.subtasks li {
+.step {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: var(--space-2);
 }
 
-.subtasks label {
+.step label {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: var(--space-2);
-  padding: 2px 0;
+  min-width: 0;
   cursor: pointer;
+}
+
+/* the hand-drawn box (InkCheck), sitting on the line */
+.box {
+  margin-bottom: 5px;
+}
+
+.stepName {
+  position: relative;
+  font-family: var(--font-hand);
+  font-size: 23px;
+  font-weight: 700;
+  /* one 32px line per line of text, sitting on the rule */
+  line-height: 32px;
+  translate: 0 5px;
   overflow-wrap: anywhere;
 }
 
-.subtasks input {
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
-  flex-shrink: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
+.done .stepName {
+  color: rgb(28 25 23 / 0.6);
+  /* ticked: fades as the pen reaches it; unticked: back at once */
+  transition: color 200ms 180ms;
 }
 
-.subtasks .done span {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .done .stepName {
+  transition: none;
 }
 
-/* marks a step that's only for this time, e.g. this week's extra grocery item */
+/* a step only for this time, pencilled after its name */
 .onceTag {
   flex-shrink: 0;
-  margin-top: 3px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: 0.75rem;
-  line-height: 1.5;
+  font-family: var(--font-hand);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 32px;
+  translate: 0 5px;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
-/* "+ Add step" under the last step */
+/* "+ add step", handwritten in ink; its tap area reaches below the line */
 .addStep {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  padding: 2px var(--space-1) 2px 0;
+  position: relative;
+  height: 32px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-md);
   background: none;
-  color: var(--color-accent);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 500;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 32px;
   cursor: pointer;
+}
+
+.addStep::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -12px;
 }
 
 .addStep:hover {
   text-decoration: underline;
 }
 
-.addStep svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-
-/* Done today: crossed off, with a filled check that un-completes it. */
+/* Done: the whole note fades a little, with the name crossed off and a DONE stamp. */
 .completed {
-  --urgency: var(--color-border-strong);
-  background: var(--color-bg);
+  --tape: var(--tape-done);
+  opacity: 0.85;
 }
 
 .completed .name {
-  color: var(--color-text-muted);
   text-decoration: line-through;
 }
 
-.completed .check {
-  border-color: var(--color-urgency-green);
-  background: var(--color-urgency-green);
-  color: white;
+/* Compact (the calendar's day view): exactly two of the page's 32px lines, the name on the
+   first and the details on the second, each sitting on its rule. */
+.compact {
+  align-items: center;
+  height: 64px;
+  padding: 0 12px 0 8px;
 }
 
-.completed .check svg {
-  opacity: 1;
+.compact .check {
+  margin: 0;
 }
 
-.completed .check:hover:not(:disabled) {
-  background: var(--color-surface);
-  color: var(--color-urgency-green);
+.compact .body {
+  align-self: stretch;
+}
+
+.compact .titleRow,
+.compact .meta {
+  align-items: flex-end;
+  height: 32px;
+}
+
+.compact .name {
+  min-width: 0;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* one line: the details shorten with "…" rather than wrap (overflow stays visible, so the
+   category's and the date's tap areas aren't clipped) */
+.compact .meta {
+  flex-wrap: nowrap;
+  margin: 0;
+  /* Inter's line box leaves more room under the text than Caveat's: down to the rule */
+  translate: 0 2px;
+  white-space: nowrap;
+}
+
+.compact .meta > span:not([aria-hidden]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact .meta > :is(button, span[aria-hidden]) {
+  flex-shrink: 0;
+}
+
+/* the category goes last, and is shortened first */
+.compact .category {
+  order: 1;
+  display: inline-flex;
+  min-width: 0;
+  flex-shrink: 4;
+}
+
+.compact .categoryName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "Done today ✎": a dotted underline rather than a pill */
+.compact .metaButton {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }

@@ -5,6 +5,7 @@ import {
   itemCountsByList,
   describeGap,
   gapDraft,
+  isOnReceipt,
   isSuggested,
   itemGap,
   parseGap,
@@ -25,6 +26,7 @@ function item(name: string, overrides: Partial<ListItem> = {}): ListItem {
     needed: false,
     addedAt: '2026-12-01T10:00:00Z',
     tickedOffOn: null,
+    tickedOffAt: null,
     lastBoughtOn: null,
     usualGapDays: null,
     learnedGapDays: null,
@@ -65,6 +67,29 @@ describe('isSuggested', () => {
   });
 });
 
+describe('isOnReceipt', () => {
+  // ticked off at 9pm yesterday, local time
+  const ticked = new Date(2026, 11, 6, 21, 0);
+  const butter = item('Butter', { tickedOffOn: '2026-12-06', tickedOffAt: ticked.toISOString() });
+  const at = (hour: number) => new Date(2026, 11, 7, hour, 0).getTime();
+
+  it('clears at midnight by default', () => {
+    expect(isOnReceipt(butter, '2026-12-06', 'midnight', ticked.getTime())).toBe(true);
+    expect(isOnReceipt(butter, today, 'midnight', at(0))).toBe(false);
+  });
+
+  it('or 12 or 24 hours after it was ticked off', () => {
+    expect(isOnReceipt(butter, today, '12h', at(8))).toBe(true);
+    expect(isOnReceipt(butter, today, '12h', at(9))).toBe(false);
+    expect(isOnReceipt(butter, today, '24h', at(20))).toBe(true);
+    expect(isOnReceipt(butter, today, '24h', at(21))).toBe(false);
+  });
+
+  it('never for something on the list', () => {
+    expect(isOnReceipt({ ...butter, needed: true }, '2026-12-06', 'midnight', ticked.getTime())).toBe(false);
+  });
+});
+
 describe('viewList', () => {
   const items = [
     item('Eggs', { needed: true, addedAt: '2026-12-05T09:00:00Z' }),
@@ -78,6 +103,19 @@ describe('viewList', () => {
 
   it('lists what is needed, newest first', () => {
     expect(view.needed.map((i) => i.name)).toEqual(['Bread', 'Eggs']);
+  });
+
+  it("doesn't suggest what is still on the receipt from yesterday", () => {
+    const toast = item('Toast', {
+      usualGapDays: 1,
+      lastBoughtOn: '2026-12-06',
+      tickedOffOn: '2026-12-06',
+      tickedOffAt: new Date(2026, 11, 6, 21, 0).toISOString(),
+    });
+    const morning = new Date(2026, 11, 7, 8, 0).getTime();
+    expect(viewList([toast], today, '24h', morning).boughtToday).toEqual([toast]);
+    expect(viewList([toast], today, '24h', morning).suggestions).toEqual([]);
+    expect(viewList([toast], today, 'midnight', morning).suggestions.map((s) => s.item)).toEqual([toast]);
   });
 
   it('keeps what was ticked off today separately', () => {

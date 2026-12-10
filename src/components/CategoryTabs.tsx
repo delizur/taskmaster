@@ -127,8 +127,10 @@ export function CategoryTabs({
           ))}
         </SortableContext>
       </DndContext>
-      <button type="button" className={styles.add} onClick={onAdd}>
-        + Add
+      <button type="button" className={styles.add} onClick={onAdd} aria-label="Add a category" title="Add a category">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
       </button>
     </nav>
   );

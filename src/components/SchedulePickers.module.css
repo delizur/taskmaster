@@ -1,0 +1,406 @@
+/* The task form's schedule rows and their pickers, on the form's 30px lines */
+
+/* "Repeats      Every week ›": the label on the left, the value handwritten on the right */
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* a 44px tap area without moving the text off its line */
+.row::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+.rowLabel {
+  padding-bottom: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.rowValue {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* on its dotted line, which sits on the rule */
+.valueText {
+  overflow: hidden;
+  padding: 0 1px 1px;
+  border-bottom: 2px dotted var(--line-dashed);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrow {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-bottom: 6px;
+  transition: rotate 150ms ease;
+}
+
+.arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* open: the value and arrow in ink, the arrow pointing down */
+.open .rowValue {
+  color: var(--ink);
+}
+
+.open .arrow {
+  rotate: 90deg;
+}
+
+.row:hover .valueText {
+  border-bottom-style: solid;
+}
+
+/* needs fixing: a solid red line under the value */
+.invalid .valueText,
+.invalid:hover .valueText {
+  border-bottom: 2px solid var(--danger);
+}
+
+/* the lines a picker opens on, indented under its row */
+.picker {
+  padding-left: 12px;
+}
+
+/* Repeats: "Every − 2 + day week month" */
+.stepperLine {
+  gap: 6px;
+}
+
+.everyWord {
+  padding-bottom: 1px;
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stepper {
+  display: flex;
+  align-items: flex-end;
+}
+
+/* − and +: no boxes, just strokes, lowered to sit with the writing */
+.sign {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  translate: 0 3px;
+  cursor: pointer;
+}
+
+.sign::before {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+
+.sign svg {
+  width: 26px;
+  height: 26px;
+}
+
+.sign path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.sign:disabled {
+  color: #a8a29e;
+  cursor: default;
+}
+
+/* the number, in a fixed space so both signs are the same distance from it; nudged left,
+   because Caveat's digits sit right of centre */
+.count {
+  width: 22px;
+  min-width: 22px;
+  height: 30px;
+  padding: 6px 4px 0 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+  appearance: textfield;
+  field-sizing: content;
+}
+
+.count::-webkit-inner-spin-button,
+.count::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.count:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+}
+
+.count[aria-invalid='true'] {
+  color: var(--danger);
+}
+
+/* day / week / month: small category-style tabs, 4px above the line */
+.units {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  margin: 0 0 4px 6px;
+  padding: 0;
+  border: none;
+}
+
+.unit {
+  position: relative;
+  height: 24px;
+  padding: 0 7px;
+  border: 1.5px solid #d6d3d1;
+  background: var(--card);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 21px;
+  cursor: pointer;
+}
+
+.unit:hover:not(:has(input:checked)) {
+  background: color-mix(in srgb, var(--note) 45%, var(--paper));
+}
+
+.unit:has(input:checked) {
+  z-index: 1;
+  border-color: var(--text);
+  background: var(--note);
+  box-shadow: 2px 2px 0 var(--text);
+  rotate: -2deg;
+}
+
+.unit:has(input:focus-visible),
+.option:has(input:focus-visible) .optionTitle {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.unit input,
+.option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Counted from: a drawn radio and the option's name, its hint on the line below */
+.option {
+  position: relative;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.radio {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-bottom: 2px;
+}
+
+.radio circle {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-dasharray: 3 2.6;
+}
+
+.radio.checked circle {
+  stroke-dasharray: none;
+}
+
+.radio .dot {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.optionTitle {
+  font-family: var(--font-hand);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.optionHint {
+  padding-left: 30px;
+}
+
+/* Due date: "‹ December 2026 ›" */
+.monthLine {
+  gap: 4px;
+}
+
+.monthTitle {
+  min-width: 8.5em;
+  padding-bottom: 1px;
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
+.monthButton {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 30px;
+  cursor: pointer;
+}
+
+.monthButton::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+/* A week: 7 equal columns, the numbers sitting on the line */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+
+.weekdays span {
+  padding-bottom: 4px;
+  color: #78716c;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.day {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  max-width: 44px;
+  height: 30px;
+  padding: 0 0 4px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: 14px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.day:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* past days are pencil grey, but can still be picked */
+.past {
+  color: #a8a29e;
+}
+
+.today {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chosen {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* the chosen day's own rounder loop */
+.dayLoop {
+  position: absolute;
+  left: calc(50% - 18px);
+  bottom: -3px;
+  width: 36px;
+  height: 28px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dayLoop path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.justPicked path {
+  animation: circle 320ms cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes circle {
+  from {
+    stroke-dashoffset: -1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .justPicked path {
+  animation: none;
+}
+
+:global([data-motion='off']) .arrow {
+  transition: none;
+}

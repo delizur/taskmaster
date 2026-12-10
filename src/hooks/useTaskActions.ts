@@ -3,6 +3,7 @@ import { formatShortDate } from '../domain/dates';
 import { allSubtasksDone } from '../domain/subtasks';
 import { scheduleAfterCompletion } from '../domain/tasks';
 import type { DateString, Subtask, Task } from '../domain/types';
+import { clearStamp, markStamped } from '../components/stamps';
 import { useRepository } from '../storage/RepositoryContext';
 import { useToast } from '../toast/ToastContext';
 
@@ -15,19 +16,28 @@ export function useTaskActions() {
   const toast = useToast();
 
   return useMemo(() => {
+    /** Marks a task done. Its DONE stamp shows straight away, and goes if the save fails. */
     async function complete(task: Task, today: DateString): Promise<boolean> {
+      markStamped(task.id);
       const next = scheduleAfterCompletion(task, today);
       try {
         const completionId = await repository.completeTask(task.id, today, next);
         toast({
+          lead: `“${task.name}” done.`,
           message:
-            next.finished || next.dueDate === null
-              ? `“${task.name}” done.`
-              : `“${task.name}” done. Next due ${formatShortDate(next.dueDate, today)}.`,
-          action: { label: 'Undo', run: () => repository.undoCompletion(completionId) },
+            next.finished || next.dueDate === null ? '' : `Next due ${formatShortDate(next.dueDate, today)}.`,
+          stamp: true,
+          action: {
+            label: 'Undo',
+            run: () => {
+              clearStamp(task.id);
+              return repository.undoCompletion(completionId);
+            },
+          },
         });
         return true;
       } catch (error) {
+        clearStamp(task.id);
         toast({ message: (error as Error).message, tone: 'error' });
         return false;
       }

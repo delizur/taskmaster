@@ -166,6 +166,13 @@ describe('views', () => {
     expect(viewTitle('week', '2026-12-30', 1)).toBe('Dec 28, 2026 – Jan 3, 2027');
     expect(viewTitle('week', '2026-11-30', 1)).toBe('Nov 30 – Dec 6, 2026');
     expect(viewTitle('day', today, 1)).toBe('Monday, December 7, 2026');
+    // this year's weeks and days leave out the year
+    expect(viewTitle('week', today, 1, today)).toBe('Dec 7 – 13');
+    expect(viewTitle('week', '2026-11-30', 1, today)).toBe('Nov 30 – Dec 6');
+    expect(viewTitle('week', '2026-12-30', 1, today)).toBe('Dec 28, 2026 – Jan 3, 2027');
+    expect(viewTitle('week', '2027-01-06', 1, today)).toBe('Jan 4 – 10, 2027');
+    expect(viewTitle('day', today, 1, today)).toBe('Monday, December 7');
+    expect(viewTitle('day', '2027-01-04', 1, today)).toBe('Monday, January 4, 2027');
   });
 
   it("start the week on the language's first day", () => {
@@ -178,8 +185,8 @@ describe('entryStatus', () => {
   it('describes each kind of entry', () => {
     const t = task('Vacuum', '2026-12-10');
     expect(entryStatus({ kind: 'due', task: t, overdue: true })).toBe('Overdue');
-    expect(entryStatus({ kind: 'upcoming', task: t, estimated: true })).toBe('Estimated');
-    expect(entryStatus({ kind: 'upcoming', task: t, estimated: false })).toBe('Due');
+    expect(entryStatus({ kind: 'upcoming', task: t, estimated: true })).toBe('Estimate');
+    expect(entryStatus({ kind: 'upcoming', task: t, estimated: false })).toBe('Set date');
     expect(entryStatus({ kind: 'missed', task: t })).toBe('Missed');
     expect(entryStatus({ kind: 'done', task: t, completion: done('Vacuum', today) })).toBe('Done');
   });

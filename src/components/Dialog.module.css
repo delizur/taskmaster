@@ -1,33 +1,611 @@
+/* Dialogs are paper held onto the page with masking tape, over a dimmed page. Three kinds:
+   a sticky note (small), a white index card (warning) and a lined notepad page (form). */
 .dialog {
-  width: min(calc(100% - 2 * var(--space-4)), 460px);
-  max-height: calc(100dvh - 2 * var(--space-4));
-  overflow-y: auto;
-  padding: var(--space-5);
+  position: fixed;
+  overflow: visible; /* the tape hangs off the top edge */
+  max-width: none; /* each kind sets its own width (the browser's default is narrower) */
+  max-height: calc(100dvh - 48px);
+  padding: 26px 22px 16px;
   border: none;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-lg);
+  border-radius: 0;
+  color: var(--text);
 }
 
 .dialog::backdrop {
-  background: rgb(15 23 42 / 0.45);
+  background: rgb(28 25 23 / 0.5);
 }
 
-.dialog form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+/* a 96×22 strip of beige tape at the top centre: never mistaken for urgency tape */
+.masking {
+  position: absolute;
+  top: -11px;
+  left: calc(50% - 48px);
+  width: 96px;
+  height: 22px;
+  background: rgb(231 220 196 / 0.92);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  rotate: -2deg;
+  pointer-events: none;
 }
 
 .title {
-  margin: 0 0 var(--space-3);
-  font-size: 1.15rem;
+  margin: 0 0 6px;
+  font-family: var(--font-hand);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
+.small p,
+.warning p {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+/* Cancel (underlined text) and the main action (a sticker), bottom right */
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.actions :global(.button.text),
+.formActions :global(.button.text) {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.actions :global(.button.sticker),
+.formActions :global(.button.sticker) {
+  min-height: 44px;
+  font-size: 22px;
+}
+
+/* A pen-line field, e.g. "Done on": no box, the value on a 2px line */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--space-2);
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 0 2px;
+  border: none;
+  border-bottom: 2px solid var(--text);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: 16px var(--font-body);
+}
+
+.field input:focus-visible {
+  outline: none;
+  border-bottom-width: 3px;
+  padding-bottom: 1px;
+}
+
+.field input[aria-invalid='true'] {
+  border-bottom-color: var(--danger);
+}
+
+/* A date written out on the pen line, with a calendar icon at the end. The real date field
+   is over the whole line, invisible, and opens its picker when tapped. */
+.dateLine {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+  min-height: 40px;
+  padding: 6px 0 2px;
+  border-bottom: 2px solid var(--text);
+  font-size: 16px;
+}
+
+.dateLine:has(input:focus-visible) {
+  border-bottom-width: 3px;
+  padding-bottom: 1px;
+}
+
+.dateLine:has(input[aria-invalid='true']) {
+  border-bottom-color: var(--danger);
+}
+
+.calendarIcon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.field .dateInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fieldHint,
+.fieldError {
+  font-size: 12.5px;
+}
+
+.fieldHint {
+  color: var(--text-muted);
+}
+
+.fieldError {
+  color: var(--danger);
+}
+
+/* Small: a sticky note in the theme's color, its corner folded, tilted -1° */
+.small {
+  --fold-size: 22px;
+  width: min(calc(100% - 32px), 460px);
+  background: linear-gradient(315deg, transparent calc(var(--fold-size) / 1.4142), var(--note) 0);
+  filter: drop-shadow(0 18px 22px rgb(0 0 0 / 0.45));
+  rotate: -1deg;
+}
+
+.small::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--fold-size);
+  height: var(--fold-size);
+  background: linear-gradient(315deg, transparent 50%, var(--fold) 50%);
+}
+
+.small .fieldHint {
+  color: var(--text-on-note);
+}
+
+/* the main action is a white sticker, so it stands out from the note */
+.small .actions :global(.button.sticker) {
+  background: var(--card);
+}
+
+.small .actions :global(.button.sticker:hover:not(:disabled)) {
+  background: #f5f5f4;
+}
+
+/* Warning: a white index card with a red line under the title and red tape, tilted +0.8° */
+.warning {
+  width: min(calc(100% - 32px), 460px);
+  padding-top: 30px;
+  background: var(--card);
+  box-shadow: 0 18px 22px rgb(0 0 0 / 0.45);
+  rotate: 0.8deg;
+}
+
+/* the masking tape moves right, out of the red tape's way */
+.warning .masking {
+  left: calc(62% - 48px);
+  rotate: 2deg;
+}
+
+.warning .title {
+  margin-bottom: 12px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid rgb(239 68 68 / 0.45);
+}
+
+.warningTape {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  padding: 3px 10px;
+  background: var(--tape-red);
+  opacity: 0.94;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  rotate: -3deg;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* the main action is a red sticker, named for what it does, e.g. "Delete category" */
+.warning .actions :global(.button.sticker) {
+  background: #f87171;
+}
+
+.warning .actions :global(.button.sticker:hover:not(:disabled)) {
+  background: #fb8a8a;
+}
+
+/* Form: a lined notepad page --------------------------------------------------------------
+   Everything sits on the page's lines, 30px apart: each block is a whole number of lines,
+   with text near the bottom of its line. The button row is pinned below, off the grid. */
+.form {
+  /* nearly full screen on phones, with the button row at the bottom, so it doesn't jump
+     about as it grows; on wider screens sized to its content (below) */
+  width: calc(100% - 28px);
+  height: calc(100dvh - 28px);
+  max-height: none;
+  padding: 0;
+  background: var(--paper);
+  box-shadow: 0 18px 22px rgb(0 0 0 / 0.45);
+}
+
+.form[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.form .masking {
+  rotate: 2deg;
+}
+
+.formBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The lines scroll with the text (background-attachment: local), so text stays on them.
+   The red margin line is 13px from the left edge; the rules start at the top. */
+.sheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 30px 22px 30px 30px;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(90deg, transparent 12px, var(--paper-margin) 12px, var(--paper-margin) 14px, transparent 14px),
+    linear-gradient(180deg, transparent 29px, rgb(59 130 246 / 0.2) 29px);
+  background-size:
+    100% 100%,
+    100% 30px;
+  background-repeat: no-repeat, repeat-y;
+  background-attachment: local;
+}
+
+.formActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  padding: 10px 22px 12px 30px;
+  border-top: 1.5px dashed var(--line-dashed);
+  background: var(--paper);
+}
+
+/* Delete (or Forget) goes on the left */
+.formActions > :global(.danger-text) {
+  margin-right: auto;
+  padding-left: 0;
+  font-size: 14px;
+}
+
+/* One line, its contents sitting on the rule */
+.line {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-height: 30px;
+}
+
+/* An empty line between sections */
+.blank {
+  height: 30px;
+}
+
+/* A small label on its own line, e.g. the title ("EDIT TASK") or "STEPS (optional)" */
+.label {
+  display: flex;
+  align-items: flex-end;
+  height: 30px;
+  margin: 0;
+  padding-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.optional {
+  margin-left: 0.4em;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+}
+
+/* The name: the headline, two lines tall, handwritten on a solid pen line */
+.name {
+  display: block;
+  width: 100%;
+  height: 60px;
+  padding: 26px 0 0;
+  border: none;
+  border-bottom: 2px solid var(--text);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.name::placeholder {
+  color: #a8a29e;
+  font-weight: 600;
+}
+
+.name:focus-visible,
+.input:focus-visible,
+.select:focus-visible,
+.notes:focus-visible {
+  outline: none;
+  border-bottom-color: var(--text);
+  border-bottom-style: solid;
+}
+
+/* A value written on a dotted line that sits on the rule */
+.input,
+.select {
+  height: 30px;
+  padding: 10px 0 0;
+  border: none;
+  border-bottom: 2px dotted var(--line-dashed);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: 16px var(--font-body);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+}
+
+.input::placeholder {
+  color: #a8a29e;
+}
+
+/* a dropdown with a chevron at the end of its line */
+.select {
+  appearance: none;
+  padding-right: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%231c1917' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 2px bottom 6px / 12px 12px;
+  cursor: pointer;
+}
+
+/* Notes: written on dotted lines, one per line of the page */
+.notes {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 0;
+  /* lowered so its text sits just above the page's rules, with its dotted lines on them */
+  position: relative;
+  top: 6px;
+  border: none;
+  border-radius: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='30'%3E%3Crect y='28' width='2' height='2' fill='%23a8a29e'/%3E%3C/svg%3E")
+    repeat 0 -6px / 4px 30px;
+  color: var(--text);
+  font: 15px/30px var(--font-body);
+  resize: none;
+  field-sizing: content;
+}
+
+/* Hints: small text that wraps onto the lines below */
+.hint {
+  margin: 0;
+  position: relative;
+  top: 7px;
+  font-size: 12.5px;
+  line-height: 30px;
+  color: var(--text-muted);
+}
+
+/* A short hint in small type: up to two small lines inside one line of the page, sitting on
+   its rule, e.g. under "Usually need it again after" */
+.smallHint {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 30px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+/* Tabs like the category tabs, e.g. "Repeats | One-off": index cards, the chosen one a
+   sticky note. They're radio buttons. */
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.tab {
+  position: relative;
+  height: 28px;
+  padding: 0 12px;
+  border: 1.5px solid #d6d3d1;
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 25px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover:not(:has(input:checked)) {
+  background: color-mix(in srgb, var(--note) 45%, var(--paper));
+}
+
+.tab:has(input:checked) {
+  z-index: 1;
+  border-color: var(--text);
+  background: var(--note);
+  box-shadow: 2px 2px 0 var(--text);
+  rotate: -2deg;
+}
+
+.tab:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* the radio is invisible but covers its tab */
+.tab input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A field that needs fixing: its pen line turns solid red, and the message is handwritten in
+   red on the next line, after a "!" circle */
+.name[aria-invalid='true'],
+.input[aria-invalid='true'],
+.select[aria-invalid='true'],
+.notes[aria-invalid='true'] {
+  border-bottom: 2px solid var(--danger);
+}
+
+.notes[aria-invalid='true'] {
+  border-bottom: none;
+  background-image: linear-gradient(180deg, transparent 22px, var(--danger) 22px, var(--danger) 24px, transparent 24px);
+  background-size: 100% 30px;
+}
+
+.fieldMessage {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 30px;
+  margin: 0;
+  color: var(--danger);
+}
+
+.alignEnd {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.bang {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 11px;
+}
+
+.bang circle,
+.bang path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.bang path {
+  stroke-width: 2;
+}
+
+/* lowered so each line of the message sits on a rule */
+.fieldMessageText {
+  position: relative;
+  top: 4px;
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 30px;
+}
+
+/* Saving failed: a light red card just above the button row, with red tape */
+.saveError {
+  position: relative;
+  flex-shrink: 0;
+  margin: 16px 22px 10px 30px;
+  padding: 14px 12px 10px;
+  border: 2px solid var(--text);
+  background: #fee2e2;
+  box-shadow: 3px 3px 0 var(--text);
+  rotate: -0.8deg;
+  font-size: 13px;
+}
+
+.saveError p {
+  margin: 0;
+}
+
+.saveErrorTape {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  padding: 3px 10px;
+  background: var(--tape-red);
+  opacity: 0.94;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  rotate: -3deg;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Wider screens: the same papers, sized and placed for a big window. A form hangs 56px from
+   the top, only as tall as its content; if the window is too short it stops 56px from the
+   bottom and scrolls inside. The other two are centred both ways. */
+@media (min-width: 721px) {
+  .form {
+    width: 480px;
+    height: auto;
+    max-height: calc(100dvh - 112px);
+    margin: 56px auto auto;
+  }
+
+  .small {
+    width: 400px;
+  }
+
+  .warning {
+    width: 420px;
+  }
 }

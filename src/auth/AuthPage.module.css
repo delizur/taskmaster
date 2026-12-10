@@ -1,0 +1,157 @@
+/* The sign-in page: see "Sign-in page" in DESIGN.md. */
+
+.page {
+  min-height: 100dvh;
+  /* side padding as the app's, clear of the paper's margin line; two lines down */
+  padding: 64px 16px 32px 32px;
+}
+
+.column {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -1px;
+  color: var(--text);
+}
+
+.logo {
+  rotate: -6deg;
+  filter: drop-shadow(0 2px 2px rgb(28 25 23 / 0.25));
+}
+
+.master {
+  color: var(--ink);
+}
+
+/* on a line of the paper: 32px tall, the text sitting just above the rule */
+.tagline {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+  text-align: center;
+  translate: 0 4px;
+}
+
+/* a large sticky note, taped on, with its corner folded */
+.note {
+  --fold-size: 22px;
+  position: relative;
+  margin-top: 40px;
+  padding: 26px 22px 24px;
+  background: linear-gradient(315deg, transparent calc(var(--fold-size) / 1.4142), var(--note) 0);
+  filter: drop-shadow(0 5px 5px rgb(28 25 23 / 0.28)) drop-shadow(0 1px 1px rgb(28 25 23 / 0.15));
+  rotate: -1deg;
+}
+
+.note::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--fold-size);
+  height: var(--fold-size);
+  background: linear-gradient(315deg, transparent 50%, var(--fold) 50%);
+}
+
+.masking {
+  position: absolute;
+  top: -11px;
+  left: calc(50% - 48px);
+  width: 96px;
+  height: 22px;
+  background: rgb(231 220 196 / 0.92);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  rotate: -2deg;
+}
+
+/* What's on the note ---------------------------------------------------------------- */
+
+.heading {
+  margin: 0 0 10px;
+  font-family: var(--font-hand);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+/* a field written on a pen line, no box */
+.field {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  padding: 6px 0 4px;
+  border: none;
+  border-bottom: 2px solid var(--text);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.input[aria-invalid='true'] {
+  border-bottom-color: var(--danger);
+}
+
+.error {
+  margin-top: 12px;
+}
+
+/* a white Sign in sticker, at the right */
+.submit {
+  align-self: flex-end;
+  min-height: 46px;
+  margin-top: 20px;
+}
+
+.form :global(.button.sticker) {
+  background: var(--card);
+  font-size: 25px;
+}
+
+.form :global(.button.sticker:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--note) 25%, white);
+}
+
+.text {
+  margin: 0 0 10px;
+  color: var(--text-on-note);
+  font-size: 14px;
+}
+
+.text code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.6);
+  font-size: 13px;
+  white-space: nowrap;
+}

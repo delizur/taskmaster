@@ -1,10 +1,59 @@
 .list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* room above the first note for its tape */
+  padding: 10px 0 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  /* sticky notes stack with room for the next one's tape */
+  gap: 22px;
+}
+
+/* notes tilt one way, then the other */
+.list > li:nth-child(even) {
+  --note-tilt: 0.6deg;
+}
+
+/* Wider screens: a wall of notes in a grid. A note that opens its steps doesn't stretch the
+   ones beside it. */
+@media (min-width: 721px) {
+  .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 34px 28px;
+    align-items: start;
+  }
+
+  .list > li:nth-child(5n + 1) {
+    --note-tilt: -0.6deg;
+  }
+  .list > li:nth-child(5n + 2) {
+    --note-tilt: 0.5deg;
+  }
+  .list > li:nth-child(5n + 3) {
+    --note-tilt: -0.3deg;
+  }
+  .list > li:nth-child(5n + 4) {
+    --note-tilt: 0.6deg;
+  }
+  .list > li:nth-child(5n) {
+    --note-tilt: -0.5deg;
+  }
+
+  .list > li > article {
+    min-height: 104px;
+  }
+
+  .completed {
+    margin-top: 44px;
+  }
+
+  .completedHeading {
+    margin-bottom: 16px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
 }
 
 .completed {

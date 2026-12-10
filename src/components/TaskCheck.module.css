@@ -1,0 +1,123 @@
+/* The check circle and DONE stamp on task notes. See DESIGN.md. Both are drawn in the theme's
+   ink. The button around them makes the tap area 44px. */
+
+.circle {
+  width: 36px;
+  height: 36px;
+}
+
+.circle circle {
+  fill: rgb(255 255 255 / 0.35);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 4.5 3;
+}
+
+.circle path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+}
+
+/* Hover or press: the dashes go solid, just before the stamp lands */
+button:hover:not(:disabled) > .circle circle,
+button:active:not(:disabled) > .circle circle,
+button:hover:not(:disabled) > .circle path,
+button:active:not(:disabled) > .circle path {
+  stroke-dasharray: none;
+  opacity: 1;
+}
+
+.stamp {
+  width: 48px;
+  height: 48px;
+  /* a little bigger than the 44px button it sits in */
+  margin: -2px;
+  overflow: visible;
+  transform: rotate(-14deg);
+  opacity: 0.88;
+}
+
+.stamp.small {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+}
+
+/* the mini stamp on the calendar: bolder strokes, as it's drawn so small */
+.stamp.mini {
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.mini .ring {
+  stroke-width: 3.5;
+}
+
+.mini .innerRing {
+  stroke-width: 1.4;
+  stroke-dasharray: 2.4 2.4;
+}
+
+.mini .tick {
+  stroke-width: 5;
+}
+
+.ring,
+.innerRing,
+.tick {
+  fill: none;
+  stroke: var(--ink);
+}
+
+.ring {
+  stroke-width: 3;
+}
+
+.innerRing {
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.tick {
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.word {
+  fill: var(--ink);
+  font-family: var(--font-body);
+  font-size: 6.5px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.justStamped {
+  animation: thunk 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes thunk {
+  0% {
+    transform: rotate(-22deg) scale(1.9);
+    opacity: 0;
+  }
+  55% {
+    transform: rotate(-12deg) scale(0.9);
+    opacity: 0.95;
+  }
+  100% {
+    transform: rotate(-14deg) scale(1);
+    opacity: 0.88;
+  }
+}
+
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .justStamped {
+  animation: none;
+}

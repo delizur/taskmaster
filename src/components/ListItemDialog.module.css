@@ -1,33 +1,40 @@
-.gapRow {
-  display: flex;
-  gap: var(--space-2);
+/* "Usually need it again after": a small number blank, then days · weeks, on one line */
+.gap {
+  gap: 12px;
 }
 
-.every {
-  width: 5.5rem;
+.number {
+  flex: none;
+  width: 46px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-bottom: 2px dotted #a8a29e;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 28px;
+  text-align: center;
 }
 
-.gapRow select {
-  flex: 1;
+.number:focus-visible {
+  outline: none;
+  border-bottom-style: solid;
+  border-bottom-color: var(--text);
 }
 
-.footer {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-2);
+.number[aria-invalid='true'] {
+  border-bottom: 2px solid var(--danger);
 }
 
-.footer > :last-child {
-  margin-left: auto;
-}
-
-.confirmForget {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-danger) 8%, white);
-}
-
-.confirmForget p {
+/* pencilled under "forget for good", wrapping onto the page's lines if it must */
+.pencilled {
+  position: relative;
+  top: 6px;
   margin: 0;
+  padding: 0;
+  line-height: 30px;
 }

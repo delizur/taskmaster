@@ -184,9 +184,14 @@ export function stepView(view: CalendarView, date: DateString, direction: 1 | -1
   }
 }
 
-/** The calendar's heading, e.g. "December 2026", "Dec 7 – 13, 2026" or "Monday, December 7, 2026". */
-export function viewTitle(view: CalendarView, date: DateString, weekStartsOn: Day): string {
+/**
+ * The calendar's heading, e.g. "December 2026", "Dec 7 – 13, 2026" or "Monday, December 7,
+ * 2026". Given `today`, the week and the day leave out the year when it's this year ("Dec 7 –
+ * 13", "Monday, December 7").
+ */
+export function viewTitle(view: CalendarView, date: DateString, weekStartsOn: Day, today?: DateString): string {
   const d = fromDateString(date);
+  const thisYear = today?.slice(0, 4);
   switch (view) {
     case 'month':
       return format(d, 'MMMM yyyy');
@@ -195,15 +200,16 @@ export function viewTitle(view: CalendarView, date: DateString, weekStartsOn: Da
       const start = fromDateString(from);
       const end = fromDateString(to);
       if (from.slice(0, 4) !== to.slice(0, 4)) return `${format(start, 'MMM d, yyyy')} – ${format(end, 'MMM d, yyyy')}`;
-      if (from.slice(0, 7) !== to.slice(0, 7)) return `${format(start, 'MMM d')} – ${format(end, 'MMM d, yyyy')}`;
-      return `${format(start, 'MMM d')} – ${format(end, 'd, yyyy')}`;
+      const year = from.slice(0, 4) === thisYear ? '' : `, ${from.slice(0, 4)}`;
+      if (from.slice(0, 7) !== to.slice(0, 7)) return `${format(start, 'MMM d')} – ${format(end, 'MMM d')}${year}`;
+      return `${format(start, 'MMM d')} – ${format(end, 'd')}${year}`;
     }
     case 'day':
-      return format(d, 'EEEE, MMMM d, yyyy');
+      return format(d, date.slice(0, 4) === thisYear ? 'EEEE, MMMM d' : 'EEEE, MMMM d, yyyy');
   }
 }
 
-/** How an entry is described next to its name, e.g. "Overdue" or "Estimated". */
+/** What kind of entry it is, as the calendar labels it: "Due", "Overdue", "Done", "Set date", "Estimate" or "Missed". */
 export function entryStatus(entry: CalendarEntry): string {
   switch (entry.kind) {
     case 'done':
@@ -211,7 +217,7 @@ export function entryStatus(entry: CalendarEntry): string {
     case 'due':
       return entry.overdue ? 'Overdue' : 'Due';
     case 'upcoming':
-      return entry.estimated ? 'Estimated' : 'Due';
+      return entry.estimated ? 'Estimate' : 'Set date';
     case 'missed':
       return 'Missed';
   }

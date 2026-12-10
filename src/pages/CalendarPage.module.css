@@ -1,68 +1,159 @@
+/* The calendar's heading: the title, then hand-drawn ‹ Today › and the Month / Week / Day
+   tabs. See "Calendar" in DESIGN.md. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-4);
+  gap: var(--space-2) var(--space-4);
 }
 
 .title {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 46px;
+  line-height: 1.1;
+}
+
+/* the day's title sits on one of the page's lines (two, if it wraps). On wide screens it's
+   the tallest thing in its row, with an empty line above, so it keeps to the lines there too. */
+.title.dayTitle {
+  font-size: 38px;
+  line-height: 32px;
+  padding-top: 32px;
 }
 
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-4);
 }
 
 .stepper {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
 }
 
-.stepper svg {
-  width: 18px;
-  height: 18px;
+/* ‹ and ›, drawn in pen */
+.step {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.step svg {
+  width: 36px;
+  height: 36px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  vertical-align: middle;
 }
 
-.legend {
+.step:hover {
+  color: var(--ink);
+}
+
+/* "Today", handwritten */
+.today {
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: 23px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.today:hover:not(:disabled) {
+  color: var(--ink);
+  text-decoration: underline dotted #a8a29e;
+  text-underline-offset: 3px;
+}
+
+/* already on today: nothing to go back to */
+.today:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Month / Week / Day, like the category tabs: index cards, the current one a sticky note */
+.views {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-5) 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-}
-
-.key {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
+  margin: 0;
+  padding: 4px;
+  border: none;
+  min-width: 0;
 }
 
-.swatch {
-  flex-shrink: 0;
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
+.views label {
+  position: relative;
+  padding: 4px 12px 2px;
+  background: var(--card);
+  border: 1.5px solid #d6d3d1;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
 }
 
-.estimatedSwatch {
-  border: 1.5px dashed var(--color-upcoming);
+/* The radio is invisible but covers its whole label, so a click anywhere on it is a click on
+   the radio. Keyboard focus shows on the label. */
+.views input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
-.missedSwatch {
-  background: var(--color-hover);
-  border-left: 3px solid var(--color-border-strong);
+.views label:hover:not(:has(input:checked)) {
+  background: color-mix(in srgb, var(--note) 45%, var(--paper));
+}
+
+.views label:has(input:checked) {
+  z-index: 1;
+  background: var(--note);
+  border-color: var(--text);
+  box-shadow: 2px 2px 0 var(--text);
+  rotate: -2deg;
+}
+
+.views label:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .title {
+    font-size: 42px;
+  }
+
+  .title.dayTitle {
+    padding-top: 0;
+  }
+
+  .controls {
+    width: 100%;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .stepper {
+    margin-left: -10px;
+  }
 }

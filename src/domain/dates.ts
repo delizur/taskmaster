@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
 import type { DateString } from './types';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -39,4 +39,12 @@ export function formatLongDate(value: DateString): string {
 export function formatShortDate(value: DateString, today: DateString): string {
   const sameYear = value.slice(0, 4) === today.slice(0, 4);
   return format(fromDateString(value), sameYear ? 'EEE, MMM d' : 'EEE, MMM d, yyyy');
+}
+
+/** A chosen day in a few words: "Today", "Tomorrow" or e.g. "Sat, Dec 13"; `empty` if none is set. */
+export function describeDay(value: string, today: DateString, empty: string): string {
+  if (!isDateString(value)) return empty;
+  if (value === today) return 'Today';
+  if (value === toDateString(addDays(fromDateString(today), 1))) return 'Tomorrow';
+  return formatShortDate(value, today);
 }

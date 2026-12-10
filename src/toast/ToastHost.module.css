@@ -1,3 +1,4 @@
+/* Messages at the bottom of the screen: a white card stuck down at a slight tilt. */
 .region {
   position: fixed;
   inset: auto 0 var(--space-4) 0;
@@ -9,68 +10,128 @@
 }
 
 .toast {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   max-width: 560px;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  background: #1e293b;
-  color: white;
-  box-shadow: var(--shadow-lg);
+  min-height: 56px;
+  padding: 6px 4px 6px 14px;
+  border: 2px solid var(--text);
+  background: var(--card);
+  box-shadow: 4px 4px 0 var(--text);
+  color: var(--text);
+  font-size: 14px;
   pointer-events: auto;
-  animation: rise 150ms ease-out;
+  transform: rotate(-1deg);
+  animation: stick-on 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 
+/* slides up and settles at its tilt, like being stuck down */
+@keyframes stick-on {
+  0% {
+    transform: translateY(90px) rotate(4deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) rotate(-1deg);
+    opacity: 1;
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.text strong {
+  font-weight: 600;
+}
+
+/* Couldn't save: light red, with red tape */
 .toast.error {
-  background: var(--color-danger);
+  padding-top: 14px;
+  background: #fee2e2;
 }
 
-.action,
+.tape {
+  position: absolute;
+  top: -10px;
+  left: 18px;
+  padding: 3px 10px;
+  background: var(--tape-red);
+  opacity: 0.94;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  transform: rotate(-3deg);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Undo: a small sticker */
+.action {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 2px 12px 0;
+  border: 2px solid var(--text);
+  background: var(--note);
+  box-shadow: 2px 2px 0 var(--text);
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  rotate: -2deg;
+  cursor: pointer;
+}
+
+.action:active {
+  translate: 1px 1px;
+  box-shadow: 1px 1px 0 var(--text);
+}
+
 .dismiss {
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  padding: 0;
   border: none;
   background: none;
-  color: inherit;
-  font: inherit;
+  color: var(--text);
   cursor: pointer;
-  border-radius: var(--radius-md);
 }
 
-.action {
-  padding: var(--space-1) var(--space-2);
-  font-weight: 700;
-  color: #a5b4fc;
+.dismiss svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
-.dismiss {
-  padding: 0 var(--space-2);
-  font-size: 1.3rem;
-  line-height: 1;
-  opacity: 0.7;
+.dismiss:hover svg {
+  stroke-width: 2.6;
 }
 
-.action:hover,
-.dismiss:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-/* Phones: sit above the bottom tab bar. */
+/* Phones: full width less 16px each side, above the bottom tab bar */
 @media (max-width: 720px) {
+  .toast {
+    width: 100%;
+  }
+
   .region {
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    bottom: calc(74px + var(--space-3) + env(safe-area-inset-bottom));
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .toast {
-    animation: none;
-  }
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .toast {
+  animation: none;
 }

@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 import { format } from 'date-fns';
-import { fromDateString } from '../src/domain/dates';
-import { daysFromToday, expect, test } from './support';
+import { formatShortDate, fromDateString } from '../src/domain/dates';
+import { daysFromToday, expect, pickDate, scheduleRow, test } from './support';
 
 // Planned shops: a day for a shop, set from a shopping list, shown on Home (and the calendar).
 
 const weekday = (days: number) => format(fromDateString(daysFromToday(days)), 'EEEE');
+const short = (days: number) => formatShortDate(daysFromToday(days), daysFromToday(0));
 
 function card(page: Page, name: string) {
   return page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
@@ -18,12 +19,14 @@ test('a shop planned once shows how much is on the list, on its tab and on Home'
   const dialog = page.getByRole('dialog', { name: 'Plan a shop' });
   await expect(dialog.getByLabel('Name')).toHaveValue(shopName);
   await expect(dialog.getByLabel('Once')).toBeChecked();
-  await expect(dialog.getByRole('button', { name: /Add step/ })).toBeHidden();
+  await expect(dialog.getByRole('button', { name: /add step/i })).toBeHidden();
+  await expect(dialog).toContainText('The day you plan to go. It shows on Home and the calendar.');
 
   // it needs a day
   await dialog.getByRole('button', { name: 'Plan shop' }).click();
   await expect(dialog).toContainText('Pick a day for the shop.');
-  await dialog.getByLabel('Date').fill(daysFromToday(1));
+  await pickDate(dialog, 'Date', daysFromToday(1));
+  await expect(scheduleRow(dialog, 'Date')).toContainText('Tomorrow');
   await dialog.getByRole('button', { name: 'Plan shop' }).click();
   await expect(dialog).toBeHidden();
 
@@ -39,7 +42,9 @@ test('a shop planned once shows how much is on the list, on its tab and on Home'
   for (const item of ['Milk', 'Eggs']) {
     await field.fill(item);
     await field.press('Enter');
-    await expect(page.getByRole('region', { name: /^On the list/ }).getByRole('checkbox', { name: item })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: /^On the list/ }).getByRole('checkbox', { name: item }),
+    ).toBeVisible();
   }
   await expect(shop).toContainText('2 items on the list');
 
@@ -65,9 +70,11 @@ test('a repeating shop keeps to its day of the week, and can be edited or delete
   const dialog = page.getByRole('dialog', { name: 'Plan a shop' });
   await dialog.getByLabel('Name').fill('Big shop');
   await dialog.getByLabel('Repeats').check();
-  await expect(dialog.getByLabel('Count from')).toHaveValue('fixed');
-  await dialog.getByLabel('First shop').fill(daysFromToday(3));
-  await expect(dialog).toContainText(`From this date it repeats every ${weekday(3)}.`);
+  // always on set days: no "Counted from"; the day picked names the day it repeats on
+  await expect(scheduleRow(dialog, 'Counted from')).toHaveCount(0);
+  await expect(dialog).toContainText('Shows on Home and the calendar, with what’s on the list.');
+  await pickDate(dialog, 'Next shop', daysFromToday(3));
+  await expect(scheduleRow(dialog, 'Repeats')).toContainText(`Every ${weekday(3)}`);
   await dialog.getByRole('button', { name: 'Plan shop' }).click();
   await expect(dialog).toBeHidden();
 
@@ -76,10 +83,12 @@ test('a repeating shop keeps to its day of the week, and can be edited or delete
 
   await shop.getByRole('button', { name: 'Edit “Big shop”' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit shop' });
-  await expect(edit.getByLabel('Next shop')).toHaveValue(daysFromToday(3));
+  await expect(scheduleRow(edit, 'Next shop')).toContainText(short(3));
   await edit.getByRole('button', { name: 'Delete' }).click();
-  await expect(edit).toContainText('The list stays as it is.');
-  await edit.getByRole('button', { name: 'Delete shop' }).click();
+  // asked on a warning card over the form
+  const confirm = page.getByRole('dialog', { name: 'Delete “Big shop”?' });
+  await expect(confirm).toContainText('The list stays as it is.');
+  await confirm.getByRole('button', { name: 'Delete shop' }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByRole('region', { name: 'Planned shops' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Plan a shop' })).toBeVisible();

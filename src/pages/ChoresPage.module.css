@@ -1,5 +1,8 @@
+/* The name with Rename and Delete beside it, then (in a chores tab) + Add task under them on
+   phones. On wider screens + Add task follows the name, with Rename and Delete at the right. */
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -7,25 +10,59 @@
 }
 
 .heading {
+  flex: 1;
+}
+
+.addTask {
+  order: 1;
+  margin: 0 0 var(--space-2);
+}
+
+/* on phones, + Add task goes on a line of its own */
+.header:has(.addTask)::after {
+  content: '';
+  flex-basis: 100%;
+}
+
+@media (min-width: 721px) {
+  .header {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 18px;
+    /* 22px below the tabs (whose strip has 16px under it), the notes 38px below */
+    margin: 6px 0 28px;
+  }
+
+  .header::after {
+    display: none;
+  }
+
+  .heading {
+    flex: 0 1 auto;
+  }
+
+  .addTask {
+    order: 0;
+    flex-shrink: 0;
+    margin: 0;
+  }
+
+  .actions {
+    margin-left: auto;
+  }
+
+  .actions :global(.button.text) {
+    font-size: 14px;
+  }
+}
+
+.heading {
   margin: 0;
-  font-size: 1.4rem;
   overflow-wrap: anywhere;
 }
 
 .actions {
   display: flex;
-  gap: var(--space-1);
   flex-shrink: 0;
 }
 
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-/* "Chores | Shopping list" in the new category dialog */
-.kind {
-  margin-top: var(--space-3);
-}

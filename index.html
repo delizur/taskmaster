@@ -4,8 +4,28 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#4f46e5" />
+    <meta name="theme-color" content="#fffdf7" />
     <title>Taskmaster</title>
+    <script>
+      // The note color picked on this device, applied before the page is drawn so it doesn't
+      // flash yellow first. Same key and themes as src/hooks/useTheme.ts and src/domain/themes.ts.
+      // Then Animations on or off: as chosen in Settings, or until then as the device asks
+      // (src/hooks/useDeviceSettings.ts keeps it up to date).
+      var motion = null;
+      try {
+        var theme = localStorage.getItem('taskmaster:theme');
+        if (/^(yellow|green|blue|pink|orange|purple)$/.test(theme)) document.documentElement.dataset.theme = theme;
+        motion = localStorage.getItem('taskmaster:motion');
+      } catch (e) {
+        // storage unavailable: the default yellow, and the device's setting
+      }
+      document.documentElement.dataset.motion =
+        motion === 'on' || motion === 'off'
+          ? motion
+          : matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'off'
+            : 'on';
+    </script>
   </head>
   <body>
     <div id="root"></div>

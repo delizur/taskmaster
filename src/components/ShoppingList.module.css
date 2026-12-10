@@ -1,13 +1,73 @@
+/* The layout. On phones, one column: the two column wrappers step aside and each part takes
+   its place in order. On wider screens, the list on the left and the rest beside it. */
+.layout {
+  display: flex;
+  flex-direction: column;
+}
+
+.listColumn,
+.aside {
+  display: contents;
+}
+
 .shops {
+  order: 1;
   margin-bottom: var(--space-2);
 }
 
-/* "Plan a shop", above the add field */
 .plan {
+  order: 2;
+}
+
+.add {
+  order: 3;
+}
+
+.addError {
+  order: 4;
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+}
+
+.onList {
+  order: 5;
+}
+
+.suggestions {
+  order: 6;
+  margin-top: var(--space-5);
+}
+
+.receipt {
+  order: 7;
+}
+
+/* "plan a shop": handwritten in ink, after a small calendar; tapped anywhere in 44px */
+.plan {
+  position: relative;
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
-  gap: var(--space-1);
+  gap: 6px;
+  height: 32px;
   margin-bottom: var(--space-3);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.plan::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+.plan:hover {
+  text-decoration: underline;
 }
 
 .plan svg {
@@ -15,76 +75,106 @@
   height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+/* The add field: no box, just handwriting on a pen line */
 .add {
   display: flex;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .addInput {
   flex: 1;
   min-width: 0;
-  font: inherit;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
+  padding: 2px 0;
+  border: none;
+  border-bottom: 2px solid var(--text);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.addInput::placeholder {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.addInput:focus-visible {
+  outline: none;
+  border-bottom-width: 3px;
+  margin-bottom: -1px;
 }
 
 .addInput[aria-invalid='true'] {
-  border-color: var(--color-danger);
+  border-bottom-color: var(--danger);
 }
 
-.section {
-  margin-top: var(--space-5);
-}
-
+/* "ON THE LIST 2" */
 .heading {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
+  margin: 0 0 var(--space-3);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
 }
 
 .count {
-  min-width: 1.5em;
+  min-width: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--color-border);
-  font-size: 0.8rem;
+  background: var(--text);
+  color: white;
+  font-size: 11.5px;
+  line-height: 18px;
+  letter-spacing: 0;
   text-align: center;
-}
-
-/* one card, with a row per item */
-.items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg, 10px);
-  background: var(--color-surface);
-  overflow: hidden;
 }
 
 .item {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 48px;
-  padding: 0 var(--space-2) 0 var(--space-3);
+  min-height: 44px;
 }
 
-.item + .item {
-  border-top: 1px solid var(--color-border);
+/* On the list: one tall sticky note, an item to each of its ruled lines, with the bottom
+   right corner folded up (the lines stop above it). */
+.sheet {
+  --fold-size: 22px;
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 6px 10px calc(var(--fold-size) + 6px) 14px;
+  background: linear-gradient(315deg, transparent calc(var(--fold-size) / 1.4142), var(--note) 0);
+  filter: drop-shadow(0 5px 5px rgb(28 25 23 / 0.28)) drop-shadow(0 1px 1px rgb(28 25 23 / 0.15));
+  transform: rotate(-0.6deg);
+}
+
+.sheet::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--fold-size);
+  height: var(--fold-size);
+  background: linear-gradient(315deg, transparent 50%, var(--fold) 50%);
+}
+
+.sheet .item {
+  border-bottom: 1px solid rgb(28 25 23 / 0.15);
 }
 
 /* the whole row left of the buttons ticks the item off */
@@ -94,28 +184,94 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px var(--space-2);
-  padding: var(--space-2) 0;
+  gap: 0 var(--space-2);
+  padding: 4px 0;
   cursor: pointer;
 }
 
-.check input {
-  width: 20px;
-  height: 20px;
-  margin: 0 var(--space-1) 0 0;
-  flex-shrink: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
+/* the hand-drawn box, 20px here */
+.box {
+  --box-size: 20px;
+  margin-right: var(--space-1);
 }
 
 .name {
+  position: relative;
+}
+
+/* just ticked: inked in, fading to pencil grey, before it moves to Bought today */
+.ticked .name {
+  color: #78716c;
+  transition: color 200ms 180ms;
+}
+
+/* ...then its row folds shut and the rows below slide up (520ms after the tap: FOLD_AT_MS) */
+.folding {
+  overflow: hidden;
+  animation: row-fold 240ms ease-in 520ms forwards;
+}
+
+@keyframes row-fold {
+  from {
+    height: var(--row-height, 44px);
+    min-height: 0;
+  }
+  to {
+    height: 0;
+    min-height: 0;
+    opacity: 0;
+    border-bottom-width: 0;
+  }
+}
+
+/* unticked on the receipt: back on the list, its row unfolds */
+.unfolding {
+  overflow: hidden;
+  animation: row-unfold 240ms ease-out;
+}
+
+@keyframes row-unfold {
+  from {
+    height: 0;
+    min-height: 0;
+    opacity: 0;
+  }
+  to {
+    height: 44px;
+    min-height: 0;
+  }
+}
+
+.name {
+  font-family: var(--font-hand);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .note {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  color: #44403c;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Probably time again: a white index card with a dashed edge, so suggestions don't look like
+   things already on the list */
+.card {
+  list-style: none;
+  margin: 0;
+  padding: 4px 10px 4px 14px;
+  background: var(--card);
+  border: 1.5px dashed #78716c;
+  transform: rotate(0.6deg);
+}
+
+.card .item + .item {
+  border-top: 1px solid var(--line-soft);
 }
 
 .suggestion {
@@ -124,35 +280,218 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px var(--space-2);
-  padding: var(--space-2) 0;
+  gap: 0 var(--space-2);
+  padding: 6px 0;
 }
 
-.bought {
-  background: var(--color-bg);
+.suggestion .name {
+  font-size: 23px;
 }
 
-.bought .name {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
+.suggestion .note {
+  color: var(--text-muted);
 }
 
+/* Add a suggestion: a small note-colored sticker, without the tilt */
+.suggestAdd {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid var(--text);
+  background: var(--note);
+  box-shadow: 2px 2px 0 var(--text);
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.suggestAdd:hover {
+  background: color-mix(in srgb, var(--note) 88%, white);
+}
+
+.suggestAdd:active {
+  translate: 1px 1px;
+  box-shadow: 1px 1px 0 var(--text);
+}
+
+/* "not yet", handwritten */
+.notYet {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notYet:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Bought today: a till receipt, a white slip with a torn bottom edge. Its shadow is here,
+   on the outside, so it follows the teeth cut from the paper inside. */
+.receipt {
+  width: 84%;
+  margin-top: 18px;
+  filter: drop-shadow(0 3px 3px rgb(28 25 23 / 0.18));
+  rotate: -1deg;
+}
+
+.receiptPaper {
+  padding: 10px 14px 22px;
+  background: var(--card);
+  --teeth:
+    linear-gradient(-45deg, transparent 6px, #000 6px) bottom left / 12px 12px repeat-x,
+    linear-gradient(45deg, transparent 6px, #000 6px) bottom left / 12px 12px repeat-x,
+    linear-gradient(#000, #000) top / 100% calc(100% - 11px) no-repeat;
+  -webkit-mask: var(--teeth);
+  mask: var(--teeth);
+}
+
+/* "BOUGHT TODAY" and the date, over a dashed line */
+.receiptHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 2px;
+  padding-bottom: 6px;
+  border-bottom: 1.5px dashed #d6d3d1;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.receiptDate {
+  font-weight: 700;
+}
+
+.receiptRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.receiptRow {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+
+/* just bought: drops onto the receipt as if printed */
+.printed {
+  overflow: hidden;
+  animation: receipt-print 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes receipt-print {
+  from {
+    height: 0;
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* the box in pencil grey; the tick stays in ink */
+.receiptBox {
+  --box-size: 18px;
+  margin-right: var(--space-1);
+}
+
+.receiptBox > svg:not([class]) path {
+  stroke: #a8a29e;
+}
+
+.receiptName {
+  position: relative;
+  color: #78716c;
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* the pencil, drawn smaller and lighter, still tapped anywhere in 44px */
+.receiptEdit {
+  position: relative;
+  height: 36px;
+}
+
+.receiptEdit::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.receiptEdit svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.6;
+}
+
+/* Nothing on the list: the empty note keeps its lines (inside its edges, clear of the fold),
+   with a line pencilled on each of the first two */
+.emptySheet {
+  min-height: calc(4 * 44px + 34px);
+  background-image:
+    linear-gradient(180deg, transparent 43px, rgb(28 25 23 / 0.15) 43px),
+    linear-gradient(315deg, transparent calc(var(--fold-size) / 1.4142), var(--note) 0);
+  background-size:
+    calc(100% - 24px) 44px,
+    100% 100%;
+  background-position:
+    14px 6px,
+    0 0;
+  background-repeat: repeat-y, no-repeat;
+  background-clip: content-box, border-box;
+}
+
+.emptyFirst,
+.emptySecond {
+  display: flex;
+  align-items: flex-end;
+  height: 44px;
+  margin: 0;
+  padding-bottom: 6px;
+  font-family: var(--font-hand);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.emptyFirst {
+  color: #78716c;
+  font-size: 23px;
+}
+
+.emptySecond {
+  color: var(--text-muted);
+  font-size: 19px;
+}
+
+/* pencil, ✕: drawn small, tapped anywhere in 44px */
 .iconButton {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 44px;
   border: none;
-  border-radius: var(--radius-md);
   background: none;
-  color: var(--color-text-muted);
+  color: var(--text);
   cursor: pointer;
 }
 
-.iconButton:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+.iconButton:hover svg {
+  stroke-width: 2.6;
 }
 
 .iconButton svg {
@@ -163,4 +502,84 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .ticked .name {
+  transition: none;
+}
+
+:global([data-motion='off']) .folding,
+:global([data-motion='off']) .unfolding,
+:global([data-motion='off']) .printed {
+  animation: none;
+}
+
+/* Wider screens: two columns, the list on the left; planned shops, plan a shop, suggestions
+   and the receipt on the right, a little lower. See "Desktop layout" in DESIGN.md. */
+@media (min-width: 721px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 44px;
+    align-items: start;
+    margin-top: 2px;
+  }
+
+  .listColumn,
+  .aside {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .aside {
+    gap: 16px;
+    padding-top: 8px;
+  }
+
+  .aside > * {
+    margin: 0;
+  }
+
+  /* a planned shop tilts the other way here */
+  .shops li:nth-child(n):nth-child(n) {
+    --note-tilt: 0.6deg;
+  }
+
+  .add {
+    margin-bottom: 22px;
+  }
+
+  .add :global(.button.sticker) {
+    min-height: 44px;
+  }
+
+  .addInput {
+    font-size: 26px;
+  }
+
+  .addError {
+    margin: -12px 0 16px;
+  }
+
+  .sheet .name {
+    font-size: 26px;
+  }
+
+  .sheet .note {
+    font-size: 13px;
+  }
+
+  .sheet .box {
+    --box-size: 21px;
+  }
+
+  .card {
+    transform: rotate(-0.5deg);
+  }
+
+  .receipt {
+    width: 78%;
+    rotate: 1deg;
+  }
 }

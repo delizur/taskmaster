@@ -1,10 +1,9 @@
 import { useId, useState, type FormEvent } from 'react';
-import { isDateString } from '../domain/dates';
-import { addInterval, formatSchedule } from '../domain/recurrence';
+import { describeDay, isDateString } from '../domain/dates';
+import { addInterval, formatInterval, formatSchedule } from '../domain/recurrence';
 import {
   draftFromTask,
   emptyDraft,
-  INTERVAL_MAX,
   parseEvery,
   planTask,
   shopDraft,
@@ -12,15 +11,23 @@ import {
   type TaskDraft,
   type TaskDraftErrors,
 } from '../domain/tasks';
-import type { DateString, IntervalUnit, Schedule, Task } from '../domain/types';
+import type { DateString, Task } from '../domain/types';
 import { useRepository } from '../storage/RepositoryContext';
-import { Dialog, DialogActions } from './Dialog';
+import { ConfirmDialog } from './ConfirmDialog';
+import { FormDialog } from './Dialog';
+import paper from './Dialog.module.css';
+import { FieldError, PaperHint, PaperTabs } from './PaperForm';
+import { CountedFromPicker, DatePicker, Picker, RepeatsPicker, ScheduleRow } from './SchedulePickers';
 import { SubtaskEditor } from './SubtaskEditor';
-import styles from './TaskFormDialog.module.css';
+
+/** What's open under a row of the form: one at a time. */
+type OpenPart = 'repeats' | 'counted' | 'due' | { step: string } | null;
 
 /**
  * Creates a task in `categoryId`, or edits (and can delete) `task` when given. With `shop`,
  * it's a planned shop for a shopping list: on a set day, with no steps (the list is its steps).
+ * A notepad page: the name, Repeats / One-off, a row for each part of the schedule (each opens
+ * its picker under it), the steps and notes.
  */
 export function TaskFormDialog({
   categoryId,
@@ -47,16 +54,17 @@ export function TaskFormDialog({
   // Once the user picks a due date, changing the interval no longer moves it.
   const [dueDateTouched, setDueDateTouched] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  // removing one of these asks whether it's just for this time
-  const [savedUsualIds] = useState(
-    () => new Set(task?.subtasks.filter((s) => !s.once).map((s) => s.id) ?? []),
-  );
+  const [open, setOpen] = useState<OpenPart>(null);
 
   const every = parseEvery(draft.every);
-  const plural = every !== 1;
+  const openStep = open !== null && typeof open === 'object' ? open.step : null;
+
+  function toggle(part: 'repeats' | 'counted' | 'due') {
+    setOpen((current) => (current === part ? null : part));
+  }
 
   function dueDateHint(): string {
-    if (!draft.repeats) return shop ? 'The day you plan to go. It shows on Home and the calendar.' : 'Leave blank for no due date.';
+    if (!draft.repeats) return 'Leave blank for no due date.';
     if (draft.schedule === 'fixed') {
       if (every === null) return 'Also sets the dates it repeats on.';
       const anchorDate = isDateString(draft.dueDate) ? draft.dueDate : today;
@@ -118,207 +126,204 @@ export function TaskFormDialog({
     }
   }
 
-  async function handleDelete() {
-    if (!task) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await repository.deleteTask(task.id);
-      onClose();
-    } catch (error) {
-      setSaveError((error as Error).message);
-      setSaving(false);
-    }
-  }
+  // a planned shop is always on set days, so it has no "Counted from"
+  const dueLabel = shop
+    ? draft.repeats
+      ? 'Next shop'
+      : 'Date'
+    : !draft.repeats
+      ? 'Due date'
+      : task?.interval
+        ? 'Next due'
+        : 'First due';
+  const dueValue = describeDay(draft.dueDate, today, draft.repeats ? 'Today' : shop ? 'Pick a day' : 'None');
+  const repeatsValue = every
+    ? shop
+      ? // e.g. "Every Wednesday", from the day picked
+        formatSchedule({
+          interval: { every, unit: draft.unit },
+          schedule: 'fixed',
+          anchorDate: isDateString(draft.dueDate) ? draft.dueDate : today,
+        })
+      : formatInterval({ every, unit: draft.unit })
+    : `Every ${draft.every.trim() || '?'} ${draft.unit}s`;
 
   return (
-    <Dialog title={shop ? (task ? 'Edit shop' : 'Plan a shop') : task ? 'Edit task' : 'New task'} onClose={onClose}>
-      <form onSubmit={handleSubmit} noValidate>
-        <label className="field">
-          <span>Name</span>
-          <input
-            autoFocus={!task}
-            value={draft.name}
-            placeholder={shop ? 'e.g. Big grocery shop' : 'e.g. Vacuum the living room'}
-            aria-invalid={!!errors.name}
-            onChange={(e) => update({ name: e.target.value })}
-          />
-          {errors.name && <span className="error">{errors.name}</span>}
-        </label>
-
-        <fieldset className="segmented" aria-label="Type">
-          <label>
-            <input
-              type="radio"
-              name={`${ids}-type`}
-              checked={draft.repeats}
-              onChange={() => update({ repeats: true })}
-            />
-            Repeats
-          </label>
-          <label>
-            <input
-              type="radio"
-              name={`${ids}-type`}
-              checked={!draft.repeats}
-              onChange={() => update({ repeats: false })}
-            />
-            {shop ? 'Once' : 'One-off'}
-          </label>
-        </fieldset>
-
-        {draft.repeats && (
+    <>
+      <FormDialog
+        title={shop ? (task ? 'Edit shop' : 'Plan a shop') : task ? 'Edit task' : 'New task'}
+        onClose={onClose}
+        onSubmit={handleSubmit}
+        saveError={saveError}
+        actions={
           <>
-            <div className="field">
-              <span id={`${ids}-repeat`}>Repeat every</span>
-              <div className={styles.intervalRow} role="group" aria-labelledby={`${ids}-repeat`}>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={INTERVAL_MAX}
-                  className={styles.every}
-                  value={draft.every}
-                  aria-label="Number of"
-                  aria-invalid={!!errors.every}
-                  onChange={(e) => update({ every: e.target.value })}
-                />
-                <select
-                  value={draft.unit}
-                  aria-label="Unit"
-                  onChange={(e) => update({ unit: e.target.value as IntervalUnit })}
-                >
-                  <option value="day">{plural ? 'days' : 'day'}</option>
-                  <option value="week">{plural ? 'weeks' : 'week'}</option>
-                  <option value="month">{plural ? 'months' : 'month'}</option>
-                </select>
-              </div>
-              {errors.every && <span className="error">{errors.every}</span>}
-            </div>
-
-            <label className="field">
-              <span>Count from</span>
-              <select
-                value={draft.schedule}
-                onChange={(e) => update({ schedule: e.target.value as Schedule })}
-              >
-                <option value="after_done">When it was last done</option>
-                <option value="fixed">Fixed dates</option>
-              </select>
-              <span className="hint">
-                {draft.schedule === 'fixed'
-                  ? 'Stays on set dates, e.g. bins every Tuesday, even if done late or early.'
-                  : 'Each time, the new due date is counted from the day you do it.'}
-              </span>
-            </label>
-          </>
-        )}
-
-        <label className="field">
-          <span>
-            {!draft.repeats ? (
-              shop ? (
-                'Date'
-              ) : (
-                <>
-                  Due date <span className="muted">(optional)</span>
-                </>
-              )
-            ) : task?.interval ? (
-              shop ? 'Next shop' : 'Next due'
-            ) : shop ? (
-              'First shop'
-            ) : (
-              'First due'
-            )}
-          </span>
-          <input
-            type="date"
-            value={draft.dueDate}
-            aria-invalid={!!errors.dueDate}
-            onChange={(e) => {
-              setDueDateTouched(true);
-              update({ dueDate: e.target.value });
-            }}
-          />
-          {errors.dueDate ? (
-            <span className="error">{errors.dueDate}</span>
-          ) : (
-            <span className="hint">{dueDateHint()}</span>
-          )}
-        </label>
-
-        {!shop && (
-          <SubtaskEditor
-            subtasks={draft.subtasks}
-            onChange={(subtasks) => update({ subtasks })}
-            savedUsualIds={savedUsualIds}
-            error={errors.subtasks}
-          />
-        )}
-
-        <label className="field">
-          <span>
-            Notes <span className="muted">(optional)</span>
-          </span>
-          <textarea
-            rows={2}
-            value={draft.notes}
-            aria-invalid={!!errors.notes}
-            onChange={(e) => update({ notes: e.target.value })}
-          />
-          {errors.notes && <span className="error">{errors.notes}</span>}
-        </label>
-
-        {saveError && (
-          <p className="error" role="alert">
-            {saveError}
-          </p>
-        )}
-
-        {confirmingDelete ? (
-          <div className={styles.confirmDelete} role="alert">
-            <p>
-              {shop
-                ? 'Delete this shop and its history? The list stays as it is. This can’t be undone.'
-                : 'Delete this task and its history? This can’t be undone.'}
-            </p>
-            <DialogActions>
-              <button type="button" className="button" onClick={() => setConfirmingDelete(false)}>
-                Keep it
-              </button>
-              <button
-                type="button"
-                className="button danger"
-                disabled={saving}
-                onClick={() => void handleDelete()}
-              >
-                {shop ? 'Delete shop' : 'Delete task'}
-              </button>
-            </DialogActions>
-          </div>
-        ) : (
-          <div className={styles.footer}>
             {task && (
-              <button
-                type="button"
-                className="button ghost danger-text"
-                onClick={() => setConfirmingDelete(true)}
-              >
+              <button type="button" className="button text danger-text" onClick={() => setConfirmingDelete(true)}>
                 Delete
               </button>
             )}
-            <DialogActions>
-              <button type="button" className="button" onClick={onClose}>
-                Cancel
-              </button>
-              <button type="submit" className="button primary" disabled={saving}>
-                {saving ? 'Saving…' : task ? 'Save' : shop ? 'Plan shop' : 'Add task'}
-              </button>
-            </DialogActions>
-          </div>
+            <button type="button" className="button text" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="button sticker" disabled={saving}>
+              {saving ? 'Saving…' : task ? 'Save' : shop ? 'Plan shop' : 'Add task'}
+            </button>
+          </>
+        }
+      >
+        <input
+          autoFocus={!task}
+          className={paper.name}
+          value={draft.name}
+          placeholder={shop ? 'e.g. Big shop' : 'e.g. Vacuum the living room'}
+          aria-label="Name"
+          aria-invalid={!!errors.name}
+          aria-describedby={errors.name ? `${ids}-name-error` : undefined}
+          onChange={(e) => update({ name: e.target.value })}
+        />
+        {errors.name && <FieldError id={`${ids}-name-error`}>{errors.name}</FieldError>}
+
+        <div className={paper.blank} />
+        <PaperTabs
+          label="Type"
+          options={[
+            { value: 'repeats', label: 'Repeats' },
+            { value: 'once', label: shop ? 'Once' : 'One-off' },
+          ]}
+          value={draft.repeats ? 'repeats' : 'once'}
+          onChange={(type) => {
+            setOpen(null);
+            update({ repeats: type === 'repeats' });
+          }}
+        />
+        <div className={paper.blank} />
+
+        {draft.repeats && (
+          <>
+            <ScheduleRow
+              label="Repeats"
+              value={repeatsValue}
+              open={open === 'repeats'}
+              pickerId={`${ids}-repeats`}
+              onToggle={() => toggle('repeats')}
+              errorId={errors.every ? `${ids}-every-error` : undefined}
+            />
+            {errors.every && (
+              <FieldError id={`${ids}-every-error`} alignEnd>
+                {errors.every}
+              </FieldError>
+            )}
+            {open === 'repeats' && (
+              <Picker id={`${ids}-repeats`}>
+                <RepeatsPicker every={draft.every} unit={draft.unit} invalid={!!errors.every} onChange={update} />
+              </Picker>
+            )}
+
+            {!shop && (
+              <>
+                <ScheduleRow
+                  label="Counted from"
+                  value={draft.schedule === 'fixed' ? 'Fixed dates' : 'Last time done'}
+                  open={open === 'counted'}
+                  pickerId={`${ids}-counted`}
+                  onToggle={() => toggle('counted')}
+                />
+                {open === 'counted' && (
+                  <Picker id={`${ids}-counted`}>
+                    <CountedFromPicker value={draft.schedule} onChange={(schedule) => update({ schedule })} />
+                  </Picker>
+                )}
+              </>
+            )}
+          </>
         )}
-      </form>
-    </Dialog>
+
+        <ScheduleRow
+          label={dueLabel}
+          value={dueValue}
+          open={open === 'due'}
+          pickerId={`${ids}-due`}
+          onToggle={() => toggle('due')}
+          errorId={errors.dueDate ? `${ids}-due-error` : undefined}
+        />
+        {errors.dueDate && (
+          <FieldError id={`${ids}-due-error`} alignEnd>
+            {errors.dueDate}
+          </FieldError>
+        )}
+        {open === 'due' && (
+          <Picker id={`${ids}-due`}>
+            <DatePicker
+              value={draft.dueDate}
+              today={today}
+              allowNone={!draft.repeats && !shop}
+              hint={shop ? undefined : dueDateHint()}
+              onChange={(dueDate) => {
+                setDueDateTouched(true);
+                update({ dueDate });
+              }}
+            />
+          </Picker>
+        )}
+
+        {shop && (
+          <PaperHint small>
+            {draft.repeats
+              ? 'Shows on Home and the calendar, with what’s on the list.'
+              : 'The day you plan to go. It shows on Home and the calendar.'}
+          </PaperHint>
+        )}
+
+        {!shop && (
+          <>
+            <div className={paper.blank} />
+            <SubtaskEditor
+              subtasks={draft.subtasks}
+              onChange={(subtasks) => update({ subtasks })}
+              openId={openStep}
+              onToggle={(id) =>
+                setOpen((current) =>
+                  current !== null && typeof current === 'object' && current.step === id ? null : { step: id },
+                )
+              }
+              error={errors.subtasks}
+            />
+          </>
+        )}
+
+        <div className={paper.blank} />
+        <label className={paper.label} htmlFor={`${ids}-notes`}>
+          Notes <span className={paper.optional}>(optional)</span>
+        </label>
+        <textarea
+          id={`${ids}-notes`}
+          className={paper.notes}
+          rows={2}
+          value={draft.notes}
+          aria-invalid={!!errors.notes}
+          aria-describedby={errors.notes ? `${ids}-notes-error` : undefined}
+          onChange={(e) => update({ notes: e.target.value })}
+        />
+        {errors.notes && <FieldError id={`${ids}-notes-error`}>{errors.notes}</FieldError>}
+      </FormDialog>
+
+      {confirmingDelete && task && (
+        <ConfirmDialog
+          title={`Delete “${task.name}”?`}
+          confirmLabel={shop ? 'Delete shop' : 'Delete task'}
+          onConfirm={async () => {
+            await repository.deleteTask(task.id);
+            onClose();
+          }}
+          onClose={() => setConfirmingDelete(false)}
+        >
+          <p>
+            {shop
+              ? 'This shop and its history will be deleted. The list stays as it is.'
+              : 'This task and its history will be deleted.'}
+          </p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

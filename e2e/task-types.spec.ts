@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { format } from 'date-fns';
 import { formatShortDate, fromDateString } from '../src/domain/dates';
-import { daysFromToday, expect, test } from './support';
+import { daysFromToday, expect, pickDate, scheduleRow, test } from './support';
 
 // One-off tasks, and repeating tasks on fixed dates.
 
@@ -22,7 +22,10 @@ test('a one-off without a due date is listed until it is done, then kept as done
   const dialog = page.getByRole('dialog', { name: 'New task' });
   await dialog.getByLabel('Name').fill('Fix leaky tap');
   await dialog.getByLabel('One-off').check();
-  await expect(dialog.getByLabel('Number of')).toBeHidden();
+  await expect(scheduleRow(dialog, 'Repeats')).toBeHidden();
+  await expect(scheduleRow(dialog, 'Due date')).toContainText('None');
+  await scheduleRow(dialog, 'Due date').click();
+  await expect(dialog.getByRole('radio', { name: 'No due date' })).toBeChecked();
   await expect(dialog).toContainText('Leave blank for no due date.');
   await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(dialog).toBeHidden();
@@ -113,8 +116,9 @@ test('the form sets up fixed dates from the first due date', async ({ page, cate
   await page.getByRole('button', { name: '+ Add task' }).click();
   const dialog = page.getByRole('dialog', { name: 'New task' });
   await dialog.getByLabel('Name').fill('Recycling out');
-  await dialog.getByLabel('Count from').selectOption('fixed');
-  await dialog.getByLabel('First due').fill(daysFromToday(3));
+  await scheduleRow(dialog, 'Counted from').click();
+  await dialog.getByRole('radio', { name: 'Fixed dates' }).check();
+  await pickDate(dialog, 'First due', daysFromToday(3));
   await expect(dialog).toContainText(`From this date it repeats every ${weekday(3)}.`);
   await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(dialog).toBeHidden();
@@ -123,9 +127,11 @@ test('the form sets up fixed dates from the first due date', async ({ page, cate
   // editing the interval doesn't move a fixed due date
   await page.getByRole('button', { name: 'Edit “Recycling out”' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit task' });
-  await expect(edit.getByLabel('Count from')).toHaveValue('fixed');
-  await edit.getByLabel('Number of').fill('2');
-  await expect(edit.getByLabel('Next due')).toHaveValue(daysFromToday(3));
+  await expect(scheduleRow(edit, 'Counted from')).toContainText('Fixed dates');
+  await scheduleRow(edit, 'Repeats').click();
+  await edit.getByRole('button', { name: 'One more' }).click();
+  await expect(scheduleRow(edit, 'Repeats')).toContainText('Every 2 weeks');
+  await expect(scheduleRow(edit, 'Next due')).toContainText(short(3));
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(card(page, 'Recycling out')).toContainText(`Every 2 weeks on ${weekday(3)}`);
 

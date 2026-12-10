@@ -1,11 +1,17 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { formatShortDate } from '../src/domain/dates';
-import { daysFromToday, expect, test } from './support';
+import { daysFromToday, expect, pickDate, scheduleRow, test } from './support';
 
 const weekly = { every: 1, unit: 'week' } as const;
+const short = (days: number) => formatShortDate(daysFromToday(days), daysFromToday(0));
 
 function card(page: Page, name: string) {
   return page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+}
+
+/** A unit tab in the Repeats picker: "week", or "weeks" when the number isn't 1. */
+function unit(dialog: Locator, name: 'day' | 'week' | 'month') {
+  return dialog.getByRole('group', { name: 'Unit' }).getByRole('radio', { name: new RegExp(`^${name}s?$`) });
 }
 
 async function addTask(
@@ -15,11 +21,12 @@ async function addTask(
   await page.getByRole('button', { name: '+ Add task' }).click();
   const dialog = page.getByRole('dialog', { name: 'New task' });
   await dialog.getByLabel('Name').fill(task.name);
+  await scheduleRow(dialog, 'Repeats').click();
   await dialog.getByLabel('Number of').fill(task.every);
-  await dialog.getByLabel('Unit').selectOption(task.unit);
-  if (task.due) await dialog.getByLabel('First due').fill(task.due);
+  await unit(dialog, task.unit).check();
+  if (task.due) await pickDate(dialog, 'First due', task.due);
   for (const [index, step] of (task.steps ?? []).entries()) {
-    await dialog.getByRole('button', { name: '+ Add step' }).click();
+    await dialog.getByRole('button', { name: '+ add step' }).click();
     await dialog.getByLabel(`Step ${index + 1}`, { exact: true }).fill(step);
   }
   await dialog.getByRole('button', { name: 'Add task' }).click();
@@ -29,7 +36,10 @@ async function addTask(
 
 test('adds tasks, colors them by urgency and sorts them by due date', async ({ page, category }) => {
   await page.goto(`/chores/${category.id}`);
-  await expect(page.getByText('No tasks yet')).toBeVisible();
+  // the dashed outline where the first task goes opens the new task form
+  await page.getByRole('button', { name: 'Add your first task' }).click();
+  await expect(page.getByRole('dialog', { name: 'New task' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await addTask(page, { name: 'Due today', every: '1', unit: 'week' }); // blank due date = today
   await addTask(page, { name: 'Far off', every: '2', unit: 'week', due: daysFromToday(10) });
@@ -45,12 +55,7 @@ test('adds tasks, colors them by urgency and sorts them by due date', async ({ p
   await expect(card(page, 'Monthly')).toContainText('Coming up'); // 10 of ~30 days left
   await expect(card(page, 'Monthly')).toContainText('Every month');
 
-  await expect(page.getByRole('article').getByRole('heading')).toHaveText([
-    'Late',
-    'Due today',
-    'Far off',
-    'Monthly',
-  ]);
+  await expect(page.getByRole('article').getByRole('heading')).toHaveText(['Late', 'Due today', 'Far off', 'Monthly']);
 });
 
 test('rejects a task without a name', async ({ page, category }) => {
@@ -62,11 +67,7 @@ test('rejects a task without a name', async ({ page, category }) => {
   await expect(dialog).toBeVisible();
 });
 
-test('completing moves a task under Completed, and un-completing restores it', async ({
-  page,
-  category,
-  seedTask,
-}) => {
+test('completing moves a task under Completed, and un-completing restores it', async ({ page, category, seedTask }) => {
   await seedTask({ name: 'Dust', interval: weekly, dueDate: daysFromToday(-3) });
   await page.goto(`/chores/${category.id}`);
 
@@ -76,11 +77,60 @@ test('completing moves a task under Completed, and un-completing restores it', a
   await expect(completed).toContainText('Done today');
   await expect(completed).toContainText(`Next due ${formatShortDate(daysFromToday(7), daysFromToday(0))}`);
   await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('“Dust” done');
-  await expect(page.getByText('All done here for now.')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'ALL DONE' })).toBeVisible();
+  await expect(page.getByText('Nothing left here for now.')).toBeVisible();
 
   await completed.getByRole('button', { name: 'Mark “Dust” not done' }).click();
   await expect(completed).toHaveCount(0);
   await expect(card(page, 'Dust')).toContainText('3 days overdue');
+});
+
+test('the DONE stamp lands in place, then the note glides under Completed; not on load', async ({
+  page,
+  category,
+  seedTask,
+}) => {
+  await seedTask({ name: 'Polish shoes', interval: weekly, dueDate: daysFromToday(0) });
+  await seedTask({ name: 'Iron shirts', interval: weekly, dueDate: daysFromToday(1) });
+  await page.goto(`/chores/${category.id}`);
+  const completed = page.getByRole('region', { name: /Completed/ });
+  const stamp = page.getByRole('button', { name: 'Mark “Polish shoes” not done' }).locator('svg');
+
+  await page.getByRole('button', { name: 'Mark “Polish shoes” done' }).click();
+  // stamped straight away, while the note is still in its place
+  await expect(stamp).toBeVisible();
+  await expect(completed).toHaveCount(0);
+  expect(await stamp.evaluate((svg) => svg.getAnimations().length)).toBe(1);
+
+  // then it glides down: catch it on the way
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('section li')].some((li) =>
+      li.getAnimations().some((animation) => animation.id === 'glide'),
+    ),
+  );
+  await expect(completed.getByRole('heading', { name: 'Polish shoes' })).toBeVisible();
+
+  await page.reload();
+  await expect(stamp).toBeVisible();
+  expect(await stamp.evaluate((svg) => svg.getAnimations().length)).toBe(0);
+});
+
+test('with reduced motion, the stamp and the note just appear', async ({ page, category, seedTask }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedTask({ name: 'Polish shoes', interval: weekly, dueDate: daysFromToday(0) });
+  await page.goto(`/chores/${category.id}`);
+  const stamp = page.getByRole('button', { name: 'Mark “Polish shoes” not done' }).locator('svg');
+
+  await page.getByRole('button', { name: 'Mark “Polish shoes” done' }).click();
+  await expect(stamp).toBeVisible();
+  expect(await stamp.evaluate((svg) => svg.getAnimations().length)).toBe(0);
+  const completed = page.getByRole('region', { name: /Completed/ });
+  await expect(completed.getByRole('heading', { name: 'Polish shoes' })).toBeVisible();
+  // and nothing glided there
+  const glides = await page.evaluate(
+    () => [...document.querySelectorAll('li')].flatMap((li) => li.getAnimations()).length,
+  );
+  expect(glides).toBe(0);
 });
 
 test('Undo in the toast reverts a completion', async ({ page, category, seedTask }) => {
@@ -120,7 +170,11 @@ test('ticking the last step completes the task, and un-completing brings the ste
   await expect(card(page, 'Vacuum').getByLabel('Hall')).not.toBeChecked();
 });
 
-test('ticking a step saves it', async ({ page, category, seedTask }) => {
+test('ticking a step saves it, inking in a tick and a strike only as it is ticked', async ({
+  page,
+  category,
+  seedTask,
+}) => {
   await seedTask({
     name: 'Laundry',
     interval: weekly,
@@ -136,34 +190,49 @@ test('ticking a step saves it', async ({ page, category, seedTask }) => {
   const saved = page.waitForResponse(
     (r) => r.url().includes('/rest/v1/tasks') && r.request().method() === 'PATCH' && r.ok(),
   );
+  // the box gives as the tick is drawn in, the pen strikes across the name, the word jolts
+  // as the pen lands and leaves an ink dot (CSS modules add to the names, so just the parts)
+  const inking = () =>
+    card(page, 'Laundry')
+      .getByRole('listitem')
+      .filter({ hasText: 'Wash' })
+      .evaluate((li) =>
+        li
+          .getAnimations({ subtree: true })
+          .filter((a): a is CSSAnimation => 'animationName' in a)
+          .map((a) => a.animationName.match(/tick-give|tick-draw|pen-strike|ink-dot|pen-jolt/)?.[0])
+          .filter(Boolean)
+          .sort(),
+      );
   await card(page, 'Laundry').getByLabel('Wash').check();
+  expect(await inking()).toEqual(['ink-dot', 'pen-jolt', 'pen-strike', 'tick-draw', 'tick-give']);
   await expect(card(page, 'Laundry')).toContainText('1/2 steps');
   await saved;
 
+  // a step that was already ticked is just shown ticked
   await page.reload();
   await expect(card(page, 'Laundry').getByLabel('Wash')).toBeChecked();
+  expect(await inking()).toEqual([]);
 });
 
-test('changing the interval moves the due date until a date is picked', async ({
-  page,
-  category,
-  seedTask,
-}) => {
+test('changing the interval moves the due date until a date is picked', async ({ page, category, seedTask }) => {
   // weekly, due in 3 days, so the cycle started 4 days ago
   await seedTask({ name: 'Mop', interval: weekly, dueDate: daysFromToday(3) });
   await page.goto(`/chores/${category.id}`);
 
   await page.getByRole('button', { name: 'Edit “Mop”' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit task' });
-  const due = dialog.getByLabel('Next due');
-  await expect(due).toHaveValue(daysFromToday(3));
+  const due = scheduleRow(dialog, 'Next due');
+  await expect(due).toContainText(short(3));
 
+  await scheduleRow(dialog, 'Repeats').click();
   await dialog.getByLabel('Number of').fill('2');
-  await expect(due).toHaveValue(daysFromToday(10)); // 4 days ago + 2 weeks
+  await expect(due).toContainText(short(10)); // 4 days ago + 2 weeks
 
-  await due.fill(daysFromToday(5));
-  await dialog.getByLabel('Unit').selectOption('day');
-  await expect(due).toHaveValue(daysFromToday(5)); // picked by hand, so it stays
+  await pickDate(dialog, 'Next due', daysFromToday(5));
+  await scheduleRow(dialog, 'Repeats').click();
+  await unit(dialog, 'day').check();
+  await expect(due).toContainText(short(5)); // picked by hand, so it stays
 
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
@@ -178,24 +247,21 @@ test('deletes a task after confirming', async ({ page, category, seedTask }) => 
   await page.getByRole('button', { name: 'Edit “Old chore”' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit task' });
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(dialog).toContainText('Delete this task and its history?');
-  await dialog.getByRole('button', { name: 'Delete task' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete “Old chore”?' });
+  await expect(confirm).toContainText('Can’t be undone');
+  await confirm.getByRole('button', { name: 'Delete task' }).click();
   await expect(dialog).toBeHidden();
   await expect(card(page, 'Old chore')).toHaveCount(0);
 });
 
 test('a task added on another device appears without reloading', async ({ page, category, seedTask }) => {
   await page.goto(`/chores/${category.id}`);
-  await expect(page.getByText('No tasks yet')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add your first task' })).toBeVisible();
   await seedTask({ name: 'From another device', interval: weekly, dueDate: daysFromToday(1) });
   await expect(card(page, 'From another device')).toBeVisible({ timeout: 10_000 });
 });
 
-test('tasks with several steps start collapsed and remember being expanded', async ({
-  page,
-  category,
-  seedTask,
-}) => {
+test('tasks with several steps start collapsed and remember being expanded', async ({ page, category, seedTask }) => {
   await seedTask({
     name: 'Clean kitchen',
     interval: weekly,

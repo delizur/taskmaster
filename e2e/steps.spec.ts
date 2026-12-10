@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { daysFromToday, expect, test } from './support';
 
@@ -26,6 +26,11 @@ async function completeAndGetNextSteps(page: Page, db: SupabaseClient, name: str
   return savedSteps(db, taskId);
 }
 
+/** The quick add's "This time · Every time" choice. */
+function repeatNewSteps(note: Locator) {
+  return note.getByRole('radiogroup', { name: 'Repeat new steps' });
+}
+
 test('steps added from the card are for this time only, and the next time starts without them', async ({
   page,
   db,
@@ -47,7 +52,7 @@ test('steps added from the card are for this time only, and the next time starts
 
   await groceries.getByRole('button', { name: 'Add a step to “Groceries”' }).click();
   const field = groceries.getByLabel('New step for “Groceries”');
-  await expect(groceries.getByLabel('Repeat new steps')).toHaveValue('once');
+  await expect(repeatNewSteps(groceries).getByRole('radio', { name: 'This time' })).toBeChecked();
   await field.fill('Milk');
   await field.press('Enter');
   await expect(field).toHaveValue(''); // stays open for the next one
@@ -57,7 +62,7 @@ test('steps added from the card are for this time only, and the next time starts
   await expect(groceries).toContainText('0/4 steps');
   await expect(groceries.getByRole('listitem').filter({ hasText: 'Milk' })).toContainText('this time');
   await expect(groceries.getByRole('listitem').filter({ hasText: 'Eggs' })).not.toContainText('this time');
-  await groceries.getByRole('button', { name: 'Done', exact: true }).click();
+  await groceries.getByRole('button', { name: 'done', exact: true }).click();
   await expect(field).toBeHidden();
 
   // saved, in order (steps show straight away, so wait for the saving to finish)
@@ -66,8 +71,8 @@ test('steps added from the card are for this time only, and the next time starts
   await expect(groceries.getByRole('listitem')).toHaveText([
     /^Eggs$/,
     /^Bread$/,
-    /^Milk\s*this time$/,
-    /^Batteries\s*this time$/,
+    /^Milk\s*\(this time\)$/,
+    /^Batteries\s*\(this time\)$/,
   ]);
 
   expect(await completeAndGetNextSteps(page, db, 'Groceries', taskId)).toEqual(['Eggs', 'Bread']);
@@ -88,9 +93,9 @@ test('the quick-add choice of every time is remembered per task, and those steps
   await page.goto(`/chores/${category.id}`);
   const bathroom = card(page, 'Clean bathroom');
 
-  // a task without steps offers "Add step" next to its due date
+  // a task without steps offers "+ add step" under its details
   await bathroom.getByRole('button', { name: 'Add a step to “Clean bathroom”' }).click();
-  await bathroom.getByLabel('Repeat new steps').selectOption('every');
+  await repeatNewSteps(bathroom).getByRole('radio', { name: 'Every time' }).check();
   await bathroom.getByLabel('New step for “Clean bathroom”').fill('Scrub sink');
   await bathroom.getByLabel('New step for “Clean bathroom”').press('Enter');
   await expect(bathroom.getByLabel('Scrub sink')).toBeVisible();
@@ -99,10 +104,10 @@ test('the quick-add choice of every time is remembered per task, and those steps
   await expect.poll(() => savedSteps(db, taskId)).toEqual(['Scrub sink']);
   await page.reload();
   await bathroom.getByRole('button', { name: 'Add a step to “Clean bathroom”' }).click();
-  await expect(bathroom.getByLabel('Repeat new steps')).toHaveValue('every');
+  await expect(repeatNewSteps(bathroom).getByRole('radio', { name: 'Every time' })).toBeChecked();
   // other tasks keep the default
   await card(page, 'Water plants').getByRole('button', { name: 'Add a step to “Water plants”' }).click();
-  await expect(card(page, 'Water plants').getByLabel('Repeat new steps')).toHaveValue('once');
+  await expect(repeatNewSteps(card(page, 'Water plants')).getByRole('radio', { name: 'This time' })).toBeChecked();
 
   expect(await completeAndGetNextSteps(page, db, 'Clean bathroom', taskId)).toEqual(['Scrub sink']);
 });
@@ -128,28 +133,41 @@ test('in Edit, steps can be skipped this time, removed for good, restored or mad
   await page.getByRole('button', { name: 'Edit “Weekly shop”' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit task' });
 
-  // Milk: from this time only to every time
-  await expect(dialog.getByLabel('Repeat step 4')).toHaveValue('once');
-  await dialog.getByLabel('Repeat step 4').selectOption('every');
+  // each step's arrow opens its options: Milk goes from this time only to every time
+  await expect(dialog.getByText('(this time)')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Options for step 4' }).click();
+  const milk = dialog.getByRole('radiogroup', { name: 'Repeat step 4' });
+  await expect(milk.getByRole('radio', { name: 'This time' })).toBeChecked();
+  await milk.getByRole('radio', { name: 'Every time' }).check();
+  await expect(dialog.getByText('(this time)')).toBeHidden();
 
-  // Coffee: gone for good
-  await dialog.getByRole('button', { name: 'Remove step 3' }).click();
-  await dialog.getByRole('group', { name: 'Remove “Coffee”' }).getByRole('button', { name: 'Every time' }).click();
+  // Coffee: gone for good (opening its options closes Milk's)
+  await dialog.getByRole('button', { name: 'Options for step 3' }).click();
+  await expect(milk).toBeHidden();
+  await dialog.getByRole('button', { name: 'remove step…' }).click();
+  await dialog.getByRole('group', { name: 'Remove “Coffee”' }).getByRole('button', { name: 'delete for good' }).click();
 
   // Bread: skipped just this time, restored, then skipped again
-  await dialog.getByRole('button', { name: 'Remove step 2' }).click();
-  await dialog.getByRole('group', { name: 'Remove “Bread”' }).getByRole('button', { name: 'Just this time' }).click();
-  await expect(dialog).toContainText('Skipped this time');
+  const skipBread = async () => {
+    await dialog.getByRole('button', { name: 'Options for step 2' }).click();
+    await dialog.getByRole('button', { name: 'remove step…' }).click();
+    await dialog.getByRole('group', { name: 'Remove “Bread”' }).getByRole('button', { name: 'skip this time' }).click();
+  };
+  await skipBread();
+  await expect(dialog).toContainText('skipped this time');
   await dialog.getByRole('button', { name: 'Restore “Bread”' }).click();
   await expect(dialog.getByLabel('Step 2', { exact: true })).toHaveValue('Bread');
-  await dialog.getByRole('button', { name: 'Remove step 2' }).click();
-  await dialog.getByRole('group', { name: 'Remove “Bread”' }).getByRole('button', { name: 'Just this time' }).click();
+  await skipBread();
 
-  // a step added in this dialog is removed without asking
-  await dialog.getByRole('button', { name: '+ Add step' }).click();
+  // a step for this time only can't be skipped, only deleted
+  await dialog.getByRole('button', { name: '+ add step' }).click();
   await dialog.getByLabel('Step 4', { exact: true }).fill('Tea');
-  await dialog.getByRole('button', { name: 'Remove step 4' }).click();
-  await expect(dialog.getByRole('group', { name: 'Remove “Tea”' })).toBeHidden();
+  await dialog.getByRole('button', { name: 'Options for step 4' }).click();
+  await dialog.getByRole('radiogroup', { name: 'Repeat step 4' }).getByRole('radio', { name: 'This time' }).check();
+  await dialog.getByRole('button', { name: 'remove step…' }).click();
+  const removeTea = dialog.getByRole('group', { name: 'Remove “Tea”' });
+  await expect(removeTea.getByRole('button', { name: 'skip this time' })).toBeHidden();
+  await removeTea.getByRole('button', { name: 'delete for good' }).click();
   await expect(dialog.getByLabel('Step 4', { exact: true })).toBeHidden();
 
   await dialog.getByRole('button', { name: 'Save' }).click();

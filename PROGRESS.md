@@ -7,9 +7,16 @@ works. It's updated alongside every change. Setup instructions are in [README.md
 completion dates, steps that can change from one time to the next with a quick "Add step"
 button, a placeholder logo, and Stage 4a (one-off tasks and fixed schedules). **Stage 4b
 (shopping lists), reordering tabs by dragging, Stage 4c (planned shops) and Stage 5 (the
-calendar) are built and in review.** All 39 browser tests and 121 unit tests pass against the
-Supabase project, with migrations up to 0007 (4c and 5 need no new migration). Next is Stage 6,
-the installable app.
+calendar) are built and in review.** All 54 browser tests and 137 unit tests pass against the
+Supabase project, with migrations up to 0007 (4c and 5 need no new migration). **The new look
+from [DESIGN.md](DESIGN.md) is being put in, one step at a time (see "New design" below);
+steps 1 to 4 (colors, paper, task notes, the DONE stamp and its glide, tabs, top bar,
+sticker buttons, the shopping list) are done, and steps 2c (steps on task notes), 5
+(toasts), 6 (dialogs), 7 (the theme picker), 8 (the calendar), 9 (empty states), 10
+(loading and error states), 11 (the sign-in page), 12 (the desktop layout), 13 (the new
+tick, and list items folding onto the receipt), 14 (the Settings page) and 15 (the
+Groceries dialogs) are in review, with fixes from re-reading DESIGN.md.** After that comes Stage 6, the
+installable app.
 
 ## Database migrations
 
@@ -255,13 +262,441 @@ No migration needed.
   and letting go outside, doesn't close it.
 - 1 new browser test.
 
+### New design (from DESIGN.md)
+The whole app is being repainted as sticky notes on lined paper, for everyone. It goes in
+step by step, each reviewed before the next:
+
+| Step | What | Status |
+| ---- | ---- | ------ |
+| 1 | Colors, fonts and the lined paper | Done |
+| 2 | Task notes, the check circle and the DONE stamp | Done |
+| 2b | Moving to Completed: the note waits for the stamp, then glides into place | Done |
+| 2c | Steps on task notes: handwritten counter, hand-drawn boxes, ink tick and pen strike, "(this time)" in pencil, the quick add with handwritten picks | In review |
+| 3 | Category tabs, top bar with the new logo, bottom tab bar, "sticker" buttons | Done |
+| 4 | Shopping list and the list tags on Home | Done |
+| 5 | Toasts | In review |
+| 6 | Dialogs: warning and small ones first, then the task form, its schedule pickers and step options | In review |
+| 7 | Theme picker | In review |
+| 8 | Calendar: the wall-calendar card, small notes and pencilled-in entries, the mini stamp, the day view on the line grid | In review |
+| 9 | Empty states: the big stamps (ALL CAUGHT UP / ALL DONE / ALL BOUGHT), blank sticky notes, the dashed outline for a tab's first task, pencil | In review |
+| 10 | Loading and error states: the bobbing logo, placeholder notes, "couldn't load" (with Try again) and "needs updating" cards | In review |
+| 11 | Sign-in page: logo and tagline on the paper, the form on a taped sticky note | In review |
+| 12 | Desktop layout: one-row top bar, a 1040px column, notes in a grid on Home and Chores, two columns for shopping lists, the Bought today receipt, dialog sizes | In review |
+| 13 | The new tick for every hand-drawn box (the box gives, a fast strike, a jolt and an ink dot), and list items folding away onto the receipt | In review |
+| 14 | Settings page: note color, animations on/off, week start, when Bought today clears, install, account; a cog instead of Sign out in the top bar | In review |
+| 15 | Groceries dialogs: the list item form (number blank, days · weeks, "forget item…") and the Plan a shop form | In review |
+
+Steps 2c and 8, and step options in the task form, were designed after this plan was made
+(added to DESIGN.md on 2026-12-07), and so were steps 9 to 14. Until step 12, on wider
+screens, layout beyond the top bar keeps its old look unless DESIGN.md says otherwise (it
+does for the theme picker and the calendar's month). Pages DESIGN.md doesn't cover yet pick up the new colors
+and fonts and keep their layout for now.
+
+**Step 1: colors, fonts and paper**
+- New color tokens from DESIGN.md: paper, text, lines, danger, and the urgency tape colors,
+  which the urgency colors now use. The accent (buttons, links, the selected tab) is the
+  theme's dark "ink"; yellow is the theme for now.
+- Fonts: Caveat (handwritten) for page titles, Inter for everything else. Both are bundled with
+  the app rather than loaded from Google, so they'll work offline once it's installable.
+- The page is lined paper: faint blue rules every 32px and a red margin line, 16px left of the
+  content (16px from the edge on phones, with content starting at 32px). The paper stays put
+  while the page scrolls over it.
+- Focus outlines are dark (the text color) instead of the accent.
+- Screenshots lay the paper over the whole page, since a full-page shot would otherwise show it
+  only down to the first screen.
+- No new tests; everything still passes.
+
+**Step 2: task notes, the check circle and the DONE stamp**
+- Every task is a sticky note in the theme's color, with square corners, the bottom-right
+  corner folded up, a soft shadow and a slight tilt that alternates down the list. This
+  covers Chores, Home, planned shops on a list's tab, and the calendar's day view (its "coming
+  up" and "missed" cards keep their own look until the calendar is designed).
+- The urgency is written on a strip of tape at the top of the note (OVERDUE, DUE SOON, COMING
+  UP, ON TRACK, NO DUE DATE, DONE TODAY), in place of the colored left edge and the badge. A
+  task without a due date no longer repeats "No due date" in its details, since the tape says
+  it. A done task's tape says "Done" if it was done on an earlier day.
+- The name and steps are handwritten. Each step sits on its own ruled line, and ticked ones are
+  crossed off. Edit is an underlined text button; "+ Add step" is plain text everywhere.
+- Not done: a dashed circle with a faint check, in the theme's ink. It goes solid on hover.
+- Done: a DONE rubber stamp in the theme's ink, with rough edges. It lands with a quick
+  "thunk" only when you mark the task done, not when the page loads or another device does it
+  (and not at all if your device is set to reduce motion). Tapping the stamp un-completes the
+  task, as before. Done notes fade a little.
+- Small text buttons on a note (Edit, Add step, the step counter, the date and the category)
+  can be tapped anywhere within 44px of them.
+- The keyboard tab-moving test pressed Enter a few milliseconds after Escape, sooner than a
+  person could. It now waits like its other key presses.
+- 1 new browser test.
+
+**Step 3: tabs, top bar, bottom tab bar and sticker buttons**
+- The top bar is paper colored, with the new logo: a sticky note in the theme's color with a
+  check, beside "task**master**" ("master" in the theme's ink). The sign-in page uses it too,
+  and the browser tab icon is the new app icon (a note on a dark square).
+- The selected page in the top bar, and in the bottom tab bar on phones, has a small sticky
+  note behind it. The bottom tab bar is paper with a dark line along its top.
+- Category tabs are white index cards with handwritten names. The selected one is a sticky
+  note, tilted and pressed onto the page; a tab being dragged lifts and tilts the other way.
+  A dashed line runs under them. The add button is a dashed square with a +, named "Add a
+  category" for screen readers (it was "+ Add").
+- The category name is a big handwritten title. **Rename** and **Delete** are plain text.
+- **+ Add task** (and **Add a category** when there are none) is a "sticker" button: sticky
+  note colored, with a hard shadow, that presses onto the page when clicked. Other buttons
+  (in dialogs, the shopping list, sign-in) change in later steps.
+- Hovering over Home, Chores or Calendar puts a lighter sticky note behind it (no shadow).
+  Hovering over a category tab that isn't selected fills it with the same lighter yellow.
+- Browser tests updated for the add-category button's new name; no new tests.
+
+**Step 2b: moving to Completed**
+- Marking a task done stamps it straight away, before the save has finished. The note stays
+  where it is, as it was, while the stamp lands and for a moment after (about half a second
+  in all), even if the save is quicker.
+- Then it glides down to **Completed**, fading to its done look, while the notes below it
+  move up to close the gap. Nothing jumps. Undo (in the toast, or tapping the stamp) runs it
+  backwards: the stamp goes and the note glides back to its place.
+- Completing several tasks quickly: each gets its full moment before it moves.
+- This works on Chores, Home and a list's planned shops. On the calendar's day view, the stamp
+  lands but the note doesn't glide.
+- With reduce motion on, there's no stamp animation and no glide: the stamp appears, and after
+  the same short pause the note is shown in its new place.
+- The note waiting in place can't be tapped again until it has moved.
+- 1 more browser test (the first stamp test now covers the whole sequence), and 6 unit tests
+  for which notes are held in place.
+
+**Step 4: shopping list and the list tags on Home**
+- The add field has no box: you write on a pen line, in handwriting, and **Add** is a
+  sticker. The field still has a label for screen readers.
+- **On the list** is one tall sticky note in the theme's color, with an item on each of its
+  ruled lines and the bottom corner folded up. Names are handwritten, with notes small beside
+  them; the pencil and ✕ are dark.
+- **Probably time again** is a white index card with a dashed edge, tilted the other way, so
+  suggestions don't look like things already on the list. **Add** is a small sticker and
+  **Not yet** is plain text.
+- **Bought today** is crossed off in grey pencil, laid out as before (DESIGN.md hasn't covered
+  longer lists yet).
+- Section titles are small capitals with a dark count badge ("ON THE LIST 2").
+- On **Home**, each shopping list's summary is a white tag with a hard shadow, the list's name
+  handwritten. The date beside "Coming up" and the summary line are smaller.
+- The list screenshot now waits for every part of the page to load first, so it isn't cut
+  short. No new tests.
+
+**Step 2c: steps on task notes**
+- Steps are written on the note's own ruled lines (one step per line, running across the
+  note), each with a hand-drawn box. The real checkbox is still there for keyboards and
+  screen readers, just invisible.
+- Ticking a step draws an ink tick into its box (overshooting the corner), then a pen line
+  through its name, which fades. This happens only as you tick it, not for steps already
+  ticked when the page loads, and not at all with reduce motion on. Unticking removes both.
+- A step for this time only has "(this time)" pencilled after it.
+- The step counter is handwritten, with a hand-drawn arrow: "▸ 1/4 steps".
+- "+ add step" is handwritten in ink on the line after the last step. A task with no steps
+  has it on a line under its details (it used to sit in the details line).
+- Adding a step: a dashed box and a dotted line to write on, with a small white **Add**
+  sticker; under it, **This time · Every time** in handwriting with a hand-drawn loop round
+  the current one (it draws itself when you pick); then **done** to close. Enter and Escape
+  work as before.
+- Browser tests updated for the new quick add (the choice is now a pair of radio buttons and
+  the close button says "done"), and the step-ticking test checks the ink is drawn only when
+  ticking.
+
+**Step 5: toasts**
+- A toast is a white card with a dark border and hard shadow, stuck at a slight tilt. It
+  slides up and settles as it appears (it just appears with reduce motion on).
+- Marking a task done shows a small DONE stamp, then **“Vacuum” done.** in bold and when
+  it's next due. **Undo** is a small sticky-note sticker; the close button is a drawn ✕.
+- When something couldn't be saved, the card is light red with red tape saying
+  "COULDN'T SAVE".
+- On phones it sits just above the bottom tab bar.
+- A new screenshot, `toast-error`, shows a save that failed. No new tests.
+
+**Step 6: dialogs**
+- Every dialog is paper held on with beige masking tape, over a darker dimmed page, with
+  square corners and a deep shadow. There are three kinds.
+- **Small** (when you did a task): a sticky note in the theme's color, its corner folded,
+  tilted a little. The title is handwritten; the date sits on a pen line with no box; **Save**
+  is a white sticker and **Cancel** is underlined text.
+- **Warning** (every delete or forget): a white index card with red "CAN'T BE UNDONE" tape and
+  a red line under the title. The main button is a red sticker named for what it does:
+  **Delete category**, **Delete list**, **Delete task**, **Delete shop** or **Forget item**.
+  Deleting a task or shop, and forgetting a list item, used to ask inside the form; they now
+  open this card over it. The masking tape sits right of centre on this card, out of the red
+  tape's way.
+- **Form** (the task form, New category, Rename and editing a list item): a lined notepad
+  page, nearly the full width of a phone, with a red margin line. Everything sits on its
+  lines, 30px apart: the title is a small label ("EDIT TASK"), the name is the headline, two
+  lines tall, handwritten on a solid pen line (no "Name" label), and other fields are
+  written on dotted lines. **Delete** (or **Forget**) is red text on the left of the button
+  row, which stays at the bottom while the page scrolls; the lines scroll with the text.
+- **The task form** has **Repeats / One-off** as tabs like the category tabs, then a row for
+  each part of the schedule: **Repeats** ("Every week"), **Counted from** ("Last time
+  done") and **Next due** (or First due, or Due date for a one-off, showing "None" when there
+  isn't one). Tapping a row opens its picker under it, and only one is open at a time:
+  - Repeats: "Every − 1 +" with **day / week / month** tabs, and **Daily · Weekly · Biweekly
+    · Monthly** in handwriting, the current one circled. − and + go from 1 to 99 (a bigger
+    number can still be typed, up to 365 as before).
+  - Counted from: two options with drawn radio circles, each with its hint.
+  - Next due: **Today · Tomorrow · In a week** (and **No due date** for a one-off), then a
+    month calendar, weeks starting on Sunday. Past days are grey but can be picked. The
+    chosen day is circled by hand. The hint that was under the date field is under the
+    calendar.
+- **Steps in the form** are one per line, handwritten, with "(this time)" pencilled after
+  those for this time only. Each has an arrow that opens its options under it: **Every time ·
+  This time**, then **remove step…**, which offers **skip this time** (it comes back next
+  time) or **delete for good**. A step that's already for this time only just has **delete
+  for good**. A skipped step is crossed out in pencil with **restore** on the right.
+  Steps added in the form but not saved yet can now be skipped too (before, they were
+  removed straight away).
+- The old date fields and dropdowns in the task form are gone. The list item's "Usually
+  need it again after" keeps its number and dropdown, on dotted lines.
+- New unit tests for how a chosen day is described ("Today", "Tomorrow", "Sat, Dec 13").
+  Browser tests updated for the new form: they open a row and pick a day on its calendar,
+  check a row's value, and confirm deletes on the warning card. New screenshots of each
+  picker (`edit-task-repeats`, `edit-task-counted-from`, `edit-task-next-due`) and of the
+  warning card (`delete-task`).
+
+**Fixes after re-reading DESIGN.md** (2026-12-08). DESIGN.md had gained sections since the
+plan was made, and a few things built didn't match it:
+- **Shopping list items** have the hand-drawn box instead of a plain checkbox. Ticking one
+  draws the ink tick and pen line (as for steps), then the item moves to Bought today. The
+  box, tick and pen line are now one shared piece, used by steps and list items.
+- **Bought today** has a "Bought today:" label instead of the "BOUGHT TODAY 1" heading, with
+  the items crossed off in grey and their boxes ticked.
+- **An empty list** is the yellow note with its lines, "Nothing on the list." on the first
+  and "(add what you need above)" on the second. (It said "Nothing on the list. Add what you
+  need above." in grey text.)
+- **A field that needs fixing** in a Form dialog: its line turns solid red, and the message is
+  handwritten in red on the next line, after a "!" circle (under the value, on the right, for
+  a schedule row). It's still read out when it appears.
+- **Saving a form failed:** a light red card with "COULDN'T SAVE" tape just above the buttons,
+  saying your changes are still there. (It was red text in the form.)
+- **Wider screens:** only the phone layout is designed, so on wider screens dialogs are back
+  to their old width (460px at most) and toasts to fitting their message. (I'd made them wider.)
+- New screenshots: `new-task-error` and `edit-task-save-failed`.
+
+**Step 7: theme picker**
+- **Decision (2026-12-08): the theme is saved on each device**, not on the account, so each
+  phone or computer keeps its own color and a new one starts yellow. (DESIGN.md asks for
+  the decision to be recorded there; it's left for you, as you edit that file.)
+- Six note colors: Neon yellow (the default), Mint green, Sky blue, Hot pink, Tangerine and
+  Lavender. Picking one changes every note, sticker, tab and the logo straight away.
+- **On a computer:** a **Theme** button with a tiny note in the current color, left of Sign
+  out. It opens a white card, taped on, with "Note color" and the six colors as mini sticky
+  notes; the current one has an ink tick. The card stays open to try another; Escape,
+  clicking outside it or the Theme button closes it.
+- **On a phone:** a row of six colored dots between the logo and Sign out, the current one
+  ringed. On screens up to 400px wide the dots are a little smaller to fit.
+- The chosen color is applied before the page is first drawn, so it doesn't flash yellow
+  when the app opens. It's used on the sign-in page too, and stays after signing out.
+- 2 new browser tests and 2 unit tests. New screenshots: `theme-picker` (desktop) and
+  `chores-green`.
+
+**Step 8: calendar** (2026-12-08). How it works is unchanged; this is how it looks.
+- **The month and week are a wall calendar:** a white card taped to the page (one strip of
+  tape on a phone, one at each top corner on a computer), with faint pencil lines between
+  days. Dates are handwritten, and today's is circled in ink. Days outside the month are
+  faded.
+- **Five kinds of entry, each with its own look:** what's **due** is a small sticky note with
+  a tab of tape in its urgency color; what's **done** is the same note faded, crossed off,
+  with a mini DONE stamp; a **set date** (fixed schedule) is pencilled in; an **estimate**
+  (counted from when it's done) is pencilled lighter with a "?" ("Vacuum?"); a **missed**
+  date is pencilled and crossed out ("missed" after it in the week view).
+- **On a phone, the month shows marks** instead of names: a scrap of tape for due, an ink
+  tick for done, a pencil dot for a set date, a pencil circle for an estimate and a × for
+  missed. After three, "+2" and so on.
+- **On a computer, the month** shows up to three entries a day, then "+2 more", which opens
+  the day. Long names are shortened with "…" (the "?" stays).
+- **The week** on a phone is a row per day, the weekday and date on the left; an empty day
+  says "nothing" in pencil. On a computer it's a column per day.
+- **The day** is laid out on the page's ruled lines: the title on a line, and every task two
+  lines tall (the name, then the details), with an empty line between them. Due and done
+  tasks are sticky notes (with the check or DONE stamp, as on Chores, but without their
+  steps or notes); "Done today ✎" is underlined with dots. Later and missed dates are pencil
+  outlines with grey "SET DATE", cream "ESTIMATE" or grey "MISSED" tape. The lines match
+  when the page is scrolled to the top (the paper stays put as the page scrolls).
+- **Controls:** a hand-drawn **‹** and **›** around a handwritten **Today**, and **Month /
+  Week / Day** as tabs like the category tabs. Titles are bigger and handwritten, and leave
+  out the year when it's this year ("Dec 6 – 12", "Tuesday, December 8").
+- **The key** under the calendar shows each kind as it looks (the marks, in the phone's
+  month) instead of the old two-line legend.
+- Wording: a later fixed date is now labelled "Set date" (it said "Due"), and an estimate
+  "Estimate" (it said "Estimated").
+- Unit tests for the titles without the year; browser tests updated for the new labels. New
+  screenshot: `calendar-day`.
+
+**Step 9: empty states** (2026-12-08). When each appears is unchanged; the look and some
+wording are new.
+- **Big stamps** in the theme's ink, a rectangular rubber stamp with a check and speckled
+  ink, in a new self-hosted font (Bebas Neue):
+  - Home, when things were done and nothing else is due this week: **ALL CAUGHT UP**, then
+    "Nothing else is due in the next 7 days." (It said "All caught up: nothing else…".)
+  - A chores tab with every task done: **ALL DONE**, then "Nothing left here for now."
+  - A list with everything bought: **ALL BOUGHT**, followed by the "Bought today:" list. (It
+    said "All bought.")
+  - It lands with a thunk if you've just done the last thing, but not when the page opens.
+- **Blank sticky notes** for getting started, taped on, with a white sticker:
+  - Home with no chores yet: **No chores yet**, "Add some under Chores and they'll show up
+    here as they come due." and **Go to Chores**.
+  - Chores with no categories: **Start with a category**, "Group your chores, e.g. Cleaning,
+    Laundry or Garden. A shopping list is a category too." and **+ Add a category**.
+- **A new chores tab** shows a dashed pencil outline, **Add your first task** / "Something you
+  do here, e.g. Water plants.", which opens the new task form. (It said "No tasks yet. Add one
+  to start tracking it.")
+- **Pencil** for quiet moments, with a wavy underline: Home with nothing due this week, **A
+  quiet week ahead.** / "Nothing is due in the next 7 days."; a list whose planned shops are
+  all done, **No more shops planned.** / "Plan one with "Plan a shop"."
+- Browser tests updated (the first-task outline opens the form; the ALL DONE stamp). New
+  screenshots: `empty-tab`, `empty-home-quiet`, `empty-all-done`, `empty-caught-up`,
+  `empty-all-bought` and `empty-no-shops`, plus `empty-home` and `empty-chores` when the
+  test account has no categories of its own (otherwise those two are skipped).
+
+**Step 10: loading and error states** (2026-12-09). When each appears is unchanged.
+- **The app starting** (while it checks whether you're signed in): the logo note bobs gently
+  in the middle of the paper over a handwritten "Loading…", its dots appearing one by one.
+- **A list loading** (Home, a chores tab, a shopping list, Chores itself and the calendar's
+  Day view): three pale placeholder notes, shaped like task notes, pulse one after another
+  instead of "Loading…". Screen readers hear what's loading, e.g. "Loading your tasks". The
+  calendar's month and week still say "Loading…" (not designed).
+- **A list that couldn't load:** a white card with red "COULDN'T LOAD" tape, e.g. "Your tasks
+  didn't load. Check your connection. They'll appear here as soon as it's back.", the
+  technical message in small type, and a **Try again** sticker, which is new: it loads that
+  list again. It's also loaded again by itself when the device comes back online. (It was a
+  line of red text.) With no connection at all, the card appears after about 7 seconds, as
+  Supabase tries three times first.
+- **The database needs updating** (a migration hasn't been run): the same card with orange
+  "NEEDS UPDATING" tape, saying to run the newest file in `supabase/migrations` in the
+  Supabase SQL Editor and reload, with no Try again. A missing table now counts as well as a
+  missing column or function.
+- 3 new browser tests (Try again, the database needing an update, the placeholders while
+  loading). New screenshots: `loading-tasks`, `load-failed` and `needs-updating`.
+
+**Step 11: sign-in page** (2026-12-09)
+- On the lined paper: the logo note, tilted, next to a bigger "task**master**", and "Your
+  chores, on every device." handwritten on a line of the paper.
+- The form is on a large yellow sticky note, taped on: **Sign in** handwritten, Email and
+  Password written on pen lines (no boxes), and a white **Sign in** sticker on the right,
+  which says "Signing in…" while it works.
+- **A wrong email or password** turns both lines red and says "Wrong email or password. Try
+  again." in red handwriting above the button (it showed the sign-in service's "Invalid
+  login credentials"). Other errors show their own message the same way.
+- It uses the color saved on the device, if one was picked; otherwise yellow.
+- **The setup page** ("Almost there", only when the app isn't configured) is the same page,
+  with the instructions on the note.
+- 1 new browser test (a wrong password). New screenshot: `sign-in-error`.
+
+**Step 12: desktop layout** (2026-12-09)
+- **Top bar** (from 721px wide): one row, a smaller logo and name, and the page links as
+  smaller tabs. The page sits in a 1040px column, with the paper's red margin line moving
+  with it so it stays just left of the content.
+- **Home and Chores:** task notes sit in a grid (as many 280px-plus columns as fit), each
+  tilted a little differently. On Home, the summary line and the list-overview note share
+  one row. Titles are 46px.
+- **"+ Add task" moved into the heading row** on Chores, next to the category name (on
+  phones it drops onto its own line under the heading). Rename and Delete sit on the right.
+- **Shopping lists:** two columns on a computer. On the left are the add field and On the
+  list, larger. On the right: planned shops, "plan a shop", Probably time again, and Bought
+  today. Phones keep one column in the same order as before.
+- **"plan a shop"** is now handwritten in ink, after a small calendar.
+- **Probably time again:** "Add" is a small note-coloured sticker; "not yet" is handwritten.
+  Long item notes are cut short with "…".
+- **Bought today is a till receipt:** a white slip with a torn bottom edge, slightly tilted,
+  headed "BOUGHT TODAY" and the date over a dashed line. Bought items are crossed off in
+  pencil, with a grey box and an inked tick. Untick to put an item back; the pencil edits it.
+- **Dialog sizes on a computer:** forms are 480px wide, 56px from the top of the window,
+  only as tall as their content. If the window is too short they stop 56px from the bottom
+  and scroll inside. Small notes are 400px wide and warning cards 420px wide, both centred.
+- Not in this step: the new list item and Plan a shop dialog layouts, the new tick, items
+  folding onto the receipt, and the Settings cog. These come in steps 13 and 14 and the
+  Groceries pass.
+
+**Step 13: the new tick, and items folding onto the receipt** (2026-12-09)
+- **Ticking any hand-drawn box** (a task's steps, shopping list items) now plays the full
+  tick from DESIGN.md. The box gives under the finger as the tick is drawn, and the name
+  fades. The pen strikes across the name, starting slowly and whipping to a hard stop just
+  past the end. The word jolts as the pen lands, and an ink dot is left where it lifted.
+  It's all over in about half a second.
+- Anything already ticked (on load, or on the receipt) shows the finished line with its ink
+  dot, without the animation. Unticking removes the tick, line and dot at once.
+- **A ticked list item** stays a moment, then its row folds shut and the rows below slide
+  up. The item then drops onto the Bought today receipt as if printed. **Unticking it on the
+  receipt** puts it straight back on the list, and its row unfolds.
+- With reduce motion on, the tick, line and dot just appear, and a ticked item moves to the
+  receipt at once. (Until the Settings page in step 14, this follows the device's setting.)
+- Saving still happens on the tap; the animation doesn't hold it up.
+- 2 new browser tests (the fold, drop and unfold; moving at once with reduce motion); the
+  step tick test now checks each part of the animation.
+
+**Step 14: Settings page** (2026-12-09)
+- **A Settings page** (`/settings`). On phones a hand-drawn cog replaces Sign out in the top
+  bar. On a computer it's the cog and "Settings", with the sticky-note highlight while
+  you're on the page. Sign out has moved to the page.
+- **Laid out on the paper's lines,** which on this page scroll with it, starting right under
+  the top bar. The top bar now has a fixed height everywhere: 52px on phones, 58px on a
+  computer. On a computer, labels sit in a column on the left.
+- **Note color:** the six colors as mini sticky notes; the same setting as the dots and the
+  Theme card.
+- **Animations: on · off.** Until it's chosen, it follows the device's reduce-motion
+  setting. When off: the stamp, ticks, glides, toasts, loops and the receipt all just
+  appear, and the loading screen holds still. Every "reduce motion" rule now reads this
+  setting instead of the device's (`data-motion` on the page, set before the first paint
+  like the theme).
+- **Week starts on: Sunday · Monday,** for the calendar's month and week views. Until it's
+  chosen, it's Sunday where the device's region starts the week on Sunday, Monday otherwise.
+- **Bought today clears: at midnight · after 12 hours · after 24 hours.** It only changes how
+  long ticked items stay on the receipt (worked out from when each was ticked off, which was
+  already saved, so no migration). An item still on the receipt isn't suggested again. The
+  receipt checks the time every minute, so items leave without a reload.
+- **Account:** the email and a white **Sign out** sticker.
+- All of these are kept on each device, like the theme, and apply straight away.
+- Left off until they're built: Install (Stage 6), and change password and delete account
+  (Stage 7).
+- 4 new browser tests and 4 new unit tests. New screenshot: `settings`.
+
+**Step 15: Groceries dialogs** (2026-12-09)
+- **Editing a list item** now matches the other notepad forms. It's titled **EDIT ITEM**,
+  with the name in large handwriting ("e.g. Milk") and the note on its dotted line.
+- **Usually need it again after:** a small number blank, then **days · weeks** as sticky
+  tabs (singular for 1). Under it: "Leave it blank and Taskmaster learns it from your shops.",
+  plus "So far: about every 9 days." once there's a learned gap.
+- **Forgetting an item** is now behind **forget item…** at the bottom of the form (like
+  "remove step…"). It shows **forget for good**, with "no more suggestions, and its history
+  goes too" pencilled under it. This replaces the separate Forget warning card, and the Forget
+  button has gone from the button row (Cancel and Save are left).
+- **Plan a shop:**
+  - There's no "Counted from" row any more, since a shop is always on set days.
+  - A repeating shop shows **Repeats** ("Every Wednesday", from the day picked) and **Next
+    shop**; a one-time shop shows **Date**.
+  - The hint now sits under the rows instead of inside the calendar: "The day you plan to
+    go…" for once, "Shows on Home and the calendar, with what's on the list." for repeating.
+  - The name placeholder is "e.g. Big shop".
+- Short hints like these can sit as two small lines inside one line of the page.
+- Browser tests updated for the new item form and shop rows. New screenshots:
+  `list-item-forget` and `plan-shop-repeats`.
+
+**Fixes from design review 2** (2026-12-09, see [DESIGN-REVIEW.md](DESIGN-REVIEW.md))
+- **Category tabs on phones:** no scrollbar under the strip (it read as a heavy grey bar).
+  It still scrolls by swiping, and has a little room at the end so it only scrolls when the
+  tabs don't fit.
+- **Form dialogs on phones** (task, item, shop, category) are nearly full screen now: 14px
+  from each edge, with the buttons at the bottom. They no longer jump as they grow (the
+  browser's own size limit for dialogs was making them narrower too). On a computer they're
+  still sized to their content.
+- **"When did you do …?"** writes the date out ("Wed, Dec 9, 2026") on the pen line with a
+  calendar icon. Tapping the line opens the browser's date picker, and it can still be typed
+  into.
+- **The paper's rules start under the top bar** on every page, so none sits right against
+  its border (it looked like a double line on a computer). The calendar's day view still
+  snaps to them.
+- **Settings, Account:** the email has an "Email" label.
+- **"forget for good"** (and the other handwritten buttons on the forms) is underlined only
+  on hover with a mouse, not left underlined after a tap. The pencilled line under it wraps
+  onto the page's lines when it's long.
+
 ## Upcoming stages
 
 | Stage | What                                                                                                        |
 | ----- | ----------------------------------------------------------------------------------------------------------- |
 | 4     | **Chore types,** in three parts reviewed one at a time (details below): **4a** one-off tasks and fixed schedules (done), **4b** shopping lists (built), **4c** planned shops (built) |
 | 5     | **Calendar** (built): month, week and day views of what's due, done, coming up (estimated where it depends on when it's done) and missed |
-| 6     | **Installable app (PWA):** add to your phone's home screen, app icon (a proper logo to replace the placeholder check mark), faster loading |
+| 6     | **Installable app (PWA):** add to your phone's home screen, home-screen icon (from the new logo), faster loading |
 | 7     | **Accounts:** public sign-up with email and password or Google, plus password reset |
 | 8     | **Households (later):** shared household chores alongside personal ones |
 
@@ -421,16 +856,16 @@ window as well as a full-width one.
    stays as it is.
 
 ### Calendar (Stage 5)
-1. Open **Calendar**. It shows this month with today circled. On a phone, days show colored
-   dots instead of names.
+1. Open **Calendar**. It shows this month with today circled. On a phone, days show marks
+   instead of names.
 2. Click a task's name in a day: its edit window opens, and closing it leaves you on the month.
    Click elsewhere in a day (or tap a day on a phone): the **Day** view opens for it, and the
    back button returns to the month.
-3. A weekly task counted from when it's done (e.g. Vacuum) shows in color on its due date, then
-   dashed and grey on the following weeks. Open one of those days: the card says "Estimated ·
-   If it's done on time".
-4. A fixed-date task (e.g. Bins out every Tuesday) shows every Tuesday in grey, not dashed.
-5. An overdue task is red on the day it was due and on today.
+3. A weekly task counted from when it's done (e.g. Vacuum) shows as a sticky note on its due
+   date, then pencilled in lighter with a "?" on the following weeks. Open one of those days:
+   the card says "Estimate" and "If it's done on time".
+4. A fixed-date task (e.g. Bins out every Tuesday) is pencilled in every Tuesday, without a "?".
+5. An overdue task has red tape on the day it was due and on today.
 6. Open today and complete a task: it's crossed off there. Back on the month, its next due
    date has moved.
 7. Go back a week or two with **‹**. Completed tasks are crossed off on the days they were done.
@@ -448,10 +883,255 @@ window as well as a full-width one.
 2. Edit it again, select the name's text by dragging, and let go outside the window. It stays
    open.
 
-### Logo
-1. The top bar shows the check-mark logo left of "Taskmaster", on phones too.
-2. Sign out. The sign-in page shows it left of the title, and the browser tab uses it as
-   its icon (you may need a hard refresh to see the new tab icon).
+### New design, step 1: colors, fonts and paper
+1. Every page has an off-white background with faint blue lines and a red margin line on the
+   left. Scroll a long page: the lines stay put while the tasks move over them.
+2. On a wide window, the red line sits just left of the content and moves with it when the
+   window is resized. On a phone it's near the left edge, with content starting just right of it.
+3. Page titles (such as "Coming up" and the calendar's month) are handwritten. Everything else
+   is in a clean font.
+4. Buttons, links and the selected tab are dark brown instead of indigo. Urgency colors are a
+   little brighter (red, orange, yellow, green).
+5. Press **Tab** to move around: the focus outline is dark.
+6. Turn off your internet, then reload: the fonts still look the same (they come with the app).
+
+### New design, step 2: task notes and the DONE stamp
+1. Go to a tab with several tasks. Each is a yellow sticky note with a folded bottom-right
+   corner, tilted slightly, alternating left and right. Through the fold you can see the paper.
+2. Each note has tape at the top saying how urgent it is: OVERDUE (red), DUE SOON (orange),
+   COMING UP (yellow), ON TRACK (green), or NO DUE DATE (grey) for a one-off without a date.
+3. Hover over the dashed circle: it goes solid. Click it. A DONE stamp lands with a little
+   bounce and the note moves under **Completed**, faded, crossed off, with DONE TODAY tape.
+4. Reload: the stamp is there without the bounce.
+5. Click the stamp: the task goes back on the list.
+6. Expand a task's steps: each is handwritten on its own line. Tick one: it's crossed off.
+7. On **Home**, the same notes show their category as a small chip, which opens its tab.
+8. On a phone, tap just above or below **Edit** or "+ Add step": it still works.
+
+### New design, step 2b: moving to Completed
+1. On a tab with three or more tasks, mark the second one done. The stamp lands on it at once,
+   and the note stays put for about half a second.
+2. Then it glides down under **Completed**, and the notes below it slide up. Nothing jumps.
+3. Click **Undo** in the message at the bottom. The stamp disappears and the note glides back.
+4. Mark two tasks done one right after the other: each stays put for its own moment, then
+   moves.
+5. Turn on your device's reduce-motion setting (Windows: Settings › Accessibility › Visual
+   effects › Animation effects off) and mark a task done: the stamp just appears, and the
+   note moves after a short pause, with no sliding.
+
+### New design, step 2c: steps on task notes
+1. Open a task with steps. Each step is handwritten on a line of the note, with a hand-drawn
+   box. Tick one: a tick is drawn into the box and a line through its name.
+2. Reload: the ticked step is shown ticked, without drawing it again.
+3. Click "+ add step" under the last step. Write a step on the dotted line and press Enter
+   (or click **Add**): it joins the list, and the line is ready for the next one.
+4. "This time" is circled. Click "Every time": the circle draws itself round it. Steps added
+   now are for every time; others show "(this time)" after their names.
+5. Click **done** (or press Escape) to close it.
+6. On a task with two or more steps, click "▸ 2/3 steps" to show or hide them.
+
+### New design, step 4: shopping list and Home
+1. Open a shopping list tab. The add field is a line to write on, with a yellow **Add**
+   sticker. Type an item and press Enter: it appears on the yellow note below.
+2. **On the list** is a single tall sticky note, one item per ruled line, with the bottom
+   corner folded. Tick an item: it moves to **Bought today**, crossed off in grey.
+3. If something is due to be bought again, it's on a white card with a dashed edge under
+   **Probably time again**, with a small **Add** sticker and **Not yet**.
+4. On **Home**, each list with something on it shows as a white tag with a dark shadow, e.g.
+   "Groceries: 5 items", with the name handwritten. Clicking the name opens the list.
+
+### New design, step 5: toasts
+1. Mark a task done. A white card slides up at the bottom: a small DONE stamp, **“Name”
+   done.** and when it's next due, with a yellow **Undo** sticker and a ✕.
+2. Click **Undo**: the task goes back. Or wait: the toast goes after a few seconds.
+3. To see the error version, go offline (in the browser's dev tools) and mark a task done: a
+   light red card with red "COULDN'T SAVE" tape explains what went wrong.
+4. On a phone, the toast sits just above the bottom tab bar.
+
+### New design, step 6: dialogs
+1. Open a task's **Edit**. It's a lined notepad page with tape at the top: "EDIT TASK" small
+   at the top, the name big and handwritten on a line, then Repeats / One-off tabs.
+2. Click **Repeats** ("Every week"): under it, "Every − 1 +" with day / week / month, and
+   Daily · Weekly · Biweekly · Monthly. Click **Biweekly**: a loop draws itself round it and
+   the row says "Every 2 weeks". Click the row again to close it.
+3. Click **Counted from**: two options with circles. Pick **Fixed dates**.
+4. Click **Next due**: Today · Tomorrow · In a week, and a calendar. Use ‹ › to change
+   month, and click a day: it's circled, and the row shows the date. Past days are grey but
+   can be picked.
+5. Under **STEPS**, click a step's arrow: **Every time · This time** and **remove step…**.
+   Pick **This time**: "(this time)" appears after the step. Click **remove step…**, then
+   **skip this time**: the step is crossed out with **restore** beside it.
+6. Click **Delete** (red, bottom left): a white card with red "CAN'T BE UNDONE" tape asks
+   first, with a red **Delete task** sticker. Click **Cancel** to go back to the form.
+7. Make a one-off: its **Due date** says "None", and its picker has **No due date** too.
+8. Mark a task done, then click "Done today": a yellow sticky note asks when you did it,
+   with a white **Save** sticker.
+9. Add a category, and rename one: both are notepad pages too, with Chores / Shopping list
+   as tabs when adding. Delete a category: the warning card's button says **Delete
+   category** (or **Delete list** for a shopping list).
+10. On a shopping list, click an item's pencil: its name, note and "Usually need it again
+    after" are on the notepad lines. **Forget** asks on a warning card.
+
+### New design, step 7: theme picker
+1. On a computer, click **Theme** in the top bar (left of Sign out). A white card opens
+   with six mini sticky notes; yellow has a tick.
+2. Click **Mint green**: the notes, stickers, tabs and logo all turn green straight away,
+   and the card stays open. Try another, then press Escape (or click outside) to close it.
+3. Reload: the page opens in the color you picked, without flashing yellow first.
+4. On a phone, the colors are dots between the logo and Sign out. Tap one to switch; the
+   current dot has a dark ring.
+5. On another device (or another browser), the color is still yellow: it's kept per device.
+
+### Fixes after re-reading DESIGN.md
+1. On a shopping list, tick an item: an ink tick is drawn into its hand-drawn box and a pen
+   line through its name, then it moves to **Bought today:**.
+2. Remove everything from a list: the empty yellow note keeps its lines, with "Nothing on the
+   list." and "(add what you need above)" pencilled on them.
+3. In **+ Add task**, press **Add task** without a name: the name's line turns red and "Enter
+   a name." is handwritten in red under it, after a "!" circle.
+4. Go offline and press **Save** in a task's Edit: a light red "COULDN'T SAVE" card appears
+   above the buttons, and the form keeps what you typed.
+5. On a computer, dialogs are no wider than before the redesign, and a toast is only as wide
+   as its message.
+
+### New design, step 8: calendar
+1. Open **Calendar** on a phone. The month is a white card taped to the page, with today's
+   date circled in brown ink. Days have small marks along the bottom: tape for something due
+   (red if overdue), a tick for done, grey dots and circles for later dates, × for missed.
+   The key under the card shows what each mark means.
+2. Tap a day: the **Day** view opens. The title sits on one of the page's lines, and each
+   task is two lines tall, on the lines, with an empty line between tasks.
+3. Complete a task there: the DONE stamp lands and the tape says DONE TODAY. Tap the dotted
+   "Done today ✎" to change the date.
+4. Go to a later day of a task counted from when it's done: it's a dashed pencil outline,
+   "Vacuum?", with "ESTIMATE" tape. A fixed-date task's later day is a solid outline with
+   "SET DATE" tape; a missed one is crossed out with "MISSED" tape.
+5. Switch to **Week**: a row per day; due tasks are small sticky notes with a tab of tape,
+   done ones faded with a mini stamp, later ones pencilled. An empty day says "nothing".
+6. On a computer, the month shows names: up to three a day, then "+2 more", which turns
+   brown with a dotted underline on hover and opens that day.
+7. **‹**, **Today** and **›** are handwritten; Today is faded when you're already on today.
+
+### New design, step 9: empty states
+1. Add a new category: its tab shows a dashed outline, "Add your first task". Click it: the
+   new task form opens.
+2. Add one task due today and mark it done: once it has moved to Completed, a big **ALL
+   DONE** stamp lands where the tasks were, with "Nothing left here for now." Reload: the
+   stamp is there, without landing again.
+3. With nothing else due this week, Home shows **ALL CAUGHT UP**. Undo the task: Home lists
+   it again. If nothing at all is due this week and nothing was done today, Home says "A
+   quiet week ahead." in pencil.
+4. On a shopping list, tick off everything: **ALL BOUGHT** is stamped, with the items under
+   "Bought today:".
+5. Plan a shop and mark it done: "No more shops planned." is pencilled in its place.
+6. (With a new account, or after deleting every category) Chores shows a yellow note, "Start
+   with a category", with **+ Add a category**; Home shows "No chores yet" with **Go to
+   Chores**.
+
+### New design, step 10: loading and error states
+1. Reload the app: for a moment the logo note bobs over "Loading…" (on a fast connection it
+   may only flash).
+2. In the browser's developer tools, set the network to "Slow 4G" and open a chores tab:
+   three pulsing placeholder notes show until the tasks arrive.
+3. Set the network to "Offline" and open Home: after a few seconds, a card with "COULDN'T
+   LOAD" tape says your tasks didn't load. Set it back to online: the tasks appear by
+   themselves. Go offline again and switch to another chores tab (don't reload: the app
+   can't open offline until Stage 6). When the card shows, go online and press **Try
+   again**: the tasks load.
+4. (Only if a migration is ever missing) Home shows an orange "NEEDS UPDATING" card saying
+   which folder to run the newest file from.
+
+### New design, step 11: sign-in page
+1. Sign out. The page shows the logo and "taskmaster", "Your chores, on every device."
+   handwritten on a line, and the form on a taped yellow sticky note.
+2. Sign in with a wrong password: both lines turn red and "Wrong email or password. Try
+   again." appears in red above the button.
+3. Sign in properly: the button says "Signing in…", then the app opens.
+4. Pick another color, sign out: the sign-in page is in that color.
+
+### New design, step 12: desktop layout
+1. On a computer (window wider than 720px), the top bar is one row and the page is a
+   centred column, with the red margin line just left of it. Resize the window: the margin
+   line follows the column.
+2. Home and Chores show the task notes in a grid, two or three across, each slightly
+   tilted. On Home the summary and the shopping-list note sit on one row.
+3. On Chores, "+ Add task" is next to the category name; Rename and Delete are on the right.
+   On a phone, "+ Add task" is on its own line under the name.
+4. Open a shopping list on a computer: the add field and On the list are on the left;
+   planned shops, "plan a shop", Probably time again and Bought today are on the right.
+   On a phone, they're in one column: planned shops, plan a shop, the add field, On the
+   list, Probably time again, then Bought today.
+5. Tick an item: it appears on the Bought today receipt, crossed off in pencil. Untick it
+   on the receipt: it goes back on the list.
+6. On a computer, open Edit on a task: the form is 56px from the top and only as tall as
+   it needs. Make the window short: the form scrolls inside, with the buttons still at the
+   bottom. Delete a task: the warning card is centred.
+
+### New design, step 13: the new tick, and items folding onto the receipt
+1. Expand a task's steps and tick one: the box gives a little and the tick is drawn in, the
+   name fades, a pen line whips across it, the word jolts and an ink dot appears at the end
+   of the line. Reload: the step shows ticked, with the line and dot, without animating.
+2. Untick it: the tick, line and dot go at once.
+3. On a shopping list, tick an item: the same tick, then the row folds shut, the rows below
+   slide up and the item drops onto the Bought today receipt.
+4. Untick it on the receipt: it's back on the list at once, its row unfolding.
+5. Turn on reduce motion on the device (or in the browser's dev tools) and tick an item: it
+   moves to the receipt straight away, with no animation.
+
+### New design, step 14: Settings page
+1. On a phone, the top bar has the color dots and a cog (no Sign out). Tap the cog: the
+   Settings page opens, and no tab in the bottom bar is highlighted. On a computer, the top
+   bar shows the cog and "Settings", highlighted while on the page.
+2. Scroll the page: the rows stay on the paper's lines.
+3. Pick another note color: the app changes color at once, and the dots show the same one.
+4. Animations: with the device's reduce motion on, it starts on **off**. Pick **on**:
+   ticking and stamping animate again, even with reduce motion on, also after a reload. Pick
+   **off**: everything just appears and the loading logo holds still.
+5. Week starts on **Monday**: the calendar's month and week views start on Monday. Pick
+   **Sunday** to go back.
+6. Bought today clears **after 12 hours**: a ticked item stays on the receipt for 12 hours,
+   even past midnight, then leaves without a reload. With **at midnight** (the default), the
+   receipt empties when the day changes.
+7. **Sign out** signs out and shows the sign-in page.
+
+### New design, step 15: Groceries dialogs
+1. On a shopping list, tap an item's pencil. The form says EDIT ITEM, with the name, a note
+   line, a small number blank with **days · weeks**, and the hint about learning it from
+   your shops.
+2. Type 1 and pick **week**, then save. Open it again: 1 week is kept. The tabs say "day /
+   week" for 1 and "days / weeks" otherwise.
+3. Tap **forget item…**: **forget for good** appears, with the pencilled note under it. Tap
+   **forget item…** again to hide it. Tap **forget for good**: the form closes and the item
+   is gone, history and all.
+4. Tap **plan a shop**. Once: a **Date** row, with the hint under it. Switch to Repeats:
+   **Repeats** and **Next shop**, with no "Counted from". Pick a day: Repeats says "Every"
+   and that weekday.
+5. Edit a planned shop: **Delete** on the left, and **Save**.
+
+### Fixes from design review 2
+1. On a phone, open Chores: no scrollbar under the category tabs; with many tabs, they
+   scroll sideways by swiping.
+2. On a phone, open Edit on a task: the form fills the screen with a small margin, with the
+   buttons at the bottom. Add steps: the form stays put.
+3. Tap a completed task's "Done today": the date is written out with a calendar icon; tap
+   it to pick another day.
+4. On a computer, look under the top bar: one line (its border), with the first paper rule
+   further down.
+5. Settings: "Email" is next to your email (above it on a phone).
+
+### New design, step 3: tabs, top bar and buttons
+1. The top bar shows a yellow sticky-note logo and "taskmaster", with "master" in brown. The
+   current page (Home, Chores or Calendar) has a small yellow note behind it. Hover over
+   another one: a paler note appears behind it.
+2. On a phone, the same happens in the bottom tab bar, which has a dark line along its top.
+3. On **Chores**, tabs look like white cards with handwritten names; the selected one is a
+   yellow note, tilted, with a dark shadow. Drag a tab: it lifts and tilts the other way.
+4. The dashed **+** square at the end of the tabs adds a category.
+5. The category's name is a big handwritten title, with **Rename** and **Delete** as plain
+   text beside it (Delete in red).
+6. **+ Add task** looks like a yellow sticker. Press and hold it: it presses into the page.
+7. Sign out. The sign-in page shows the new logo, and the browser tab's icon is the new one
+   (you may need a hard refresh to see it).
 
 ### Homepage (Stage 3)
 1. Make sure you have tasks in at least two categories: one overdue, one due today, one due

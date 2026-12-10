@@ -10,10 +10,17 @@ import {
 } from '../domain/lists';
 import type { ListItem } from '../domain/types';
 import { useRepository } from '../storage/RepositoryContext';
-import { Dialog, DialogActions } from './Dialog';
+import { FormDialog } from './Dialog';
+import paper from './Dialog.module.css';
+import { FieldError, PaperHint, PaperTabs } from './PaperForm';
+import steps from './SubtaskEditor.module.css';
 import styles from './ListItemDialog.module.css';
 
-/** Edits a list item: its name, a note, and how long it usually lasts. Can also forget it. */
+/**
+ * Edits a list item, on a notepad page: its name, a note, and how long it usually lasts. It
+ * can also be forgotten for good, from "forget item…" (like "remove step…" on the task form).
+ * Removing it from the list is the ✕ on its row. See "List item dialog" in DESIGN.md.
+ */
 export function ListItemDialog({ item, onClose }: { item: ListItem; onClose: () => void }) {
   const repository = useRepository();
   const ids = useId();
@@ -22,7 +29,7 @@ export function ListItemDialog({ item, onClose }: { item: ListItem; onClose: () 
   const [gap, setGap] = useState<GapDraft>(() => gapDraft(item.usualGapDays));
   const [errors, setErrors] = useState<{ name?: string; gap?: string; save?: string }>({});
   const [saving, setSaving] = useState(false);
-  const [confirmingForget, setConfirmingForget] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -50,126 +57,123 @@ export function ListItemDialog({ item, onClose }: { item: ListItem; onClose: () 
     }
   }
 
-  async function handleForget() {
-    setSaving(true);
+  async function forget() {
     try {
       await repository.deleteListItem(item.id);
       onClose();
     } catch (error) {
       setErrors({ save: (error as Error).message });
-      setSaving(false);
     }
   }
 
   const plural = gap.every.trim() !== '1';
 
   return (
-    <Dialog title={`Edit “${item.name}”`} onClose={onClose}>
-      <form onSubmit={handleSubmit} noValidate>
-        <label className="field">
-          <span>Name</span>
-          <input
-            value={name}
-            maxLength={ITEM_NAME_MAX_LENGTH}
-            aria-invalid={!!errors.name}
-            onChange={(e) => {
-              setName(e.target.value);
-              setErrors({});
-            }}
-          />
-          {errors.name && <span className="error">{errors.name}</span>}
-        </label>
+    <FormDialog
+      title="Edit item"
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      saveError={errors.save}
+      actions={
+        <>
+          <button type="button" className="button text" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="button sticker" disabled={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </>
+      }
+    >
+      <input
+        className={paper.name}
+        value={name}
+        maxLength={ITEM_NAME_MAX_LENGTH}
+        placeholder="e.g. Milk"
+        aria-label="Name"
+        aria-invalid={!!errors.name}
+        aria-describedby={errors.name ? `${ids}-name-error` : undefined}
+        onChange={(e) => {
+          setName(e.target.value);
+          setErrors({});
+        }}
+      />
+      {errors.name && <FieldError id={`${ids}-name-error`}>{errors.name}</FieldError>}
 
-        <label className="field">
-          <span>
-            Note <span className="muted">(optional)</span>
-          </span>
-          <input
-            value={note}
-            maxLength={ITEM_NOTE_MAX_LENGTH}
-            placeholder="e.g. 2L, the oat one"
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </label>
+      <div className={paper.blank} />
+      <label className={paper.label} htmlFor={`${ids}-note`}>
+        Note <span className={paper.optional}>(optional)</span>
+      </label>
+      <div className={paper.line}>
+        <input
+          id={`${ids}-note`}
+          className={paper.input}
+          value={note}
+          maxLength={ITEM_NOTE_MAX_LENGTH}
+          placeholder="e.g. 2L, the oat one"
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
 
-        <div className="field">
-          <span id={`${ids}-gap`}>
-            Usually need it again after <span className="muted">(optional)</span>
-          </span>
-          <div className={styles.gapRow} role="group" aria-labelledby={`${ids}-gap`}>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              className={styles.every}
-              value={gap.every}
-              aria-label="Number of"
-              aria-invalid={!!errors.gap}
-              onChange={(e) => {
-                setGap({ ...gap, every: e.target.value });
-                setErrors({});
-              }}
-            />
-            <select
-              value={gap.unit}
-              aria-label="Unit"
-              onChange={(e) => setGap({ ...gap, unit: e.target.value as GapDraft['unit'] })}
-            >
-              <option value="day">{plural ? 'days' : 'day'}</option>
-              <option value="week">{plural ? 'weeks' : 'week'}</option>
-            </select>
-          </div>
-          {errors.gap ? (
-            <span className="error">{errors.gap}</span>
-          ) : (
-            <span className="hint">
-              {item.learnedGapDays !== null
-                ? `From your purchases: about ${describeGap(item.learnedGapDays)}. Leave blank to go by that.`
-                : 'Leave blank and it’s worked out once you’ve bought it a few times.'}{' '}
-              Used to suggest it when it’s probably time again.
-            </span>
-          )}
-        </div>
+      <div className={paper.blank} />
+      <span className={paper.label} id={`${ids}-gap`}>
+        Usually need it again after <span className={paper.optional}>(optional)</span>
+      </span>
+      {/* a small number blank, then days · weeks */}
+      <div className={`${paper.line} ${styles.gap}`} role="group" aria-labelledby={`${ids}-gap`}>
+        <input
+          inputMode="numeric"
+          className={styles.number}
+          value={gap.every}
+          maxLength={3}
+          aria-label="Number"
+          aria-invalid={!!errors.gap}
+          aria-describedby={errors.gap ? `${ids}-gap-error` : `${ids}-gap-hint`}
+          onChange={(e) => {
+            setGap({ ...gap, every: e.target.value });
+            setErrors({});
+          }}
+        />
+        <PaperTabs
+          label="Unit"
+          options={[
+            { value: 'day', label: plural ? 'days' : 'day' },
+            { value: 'week', label: plural ? 'weeks' : 'week' },
+          ]}
+          value={gap.unit}
+          onChange={(unit) => setGap({ ...gap, unit })}
+        />
+      </div>
+      {errors.gap ? (
+        <FieldError id={`${ids}-gap-error`}>{errors.gap}</FieldError>
+      ) : (
+        <PaperHint id={`${ids}-gap-hint`} small>
+          Leave it blank and Taskmaster learns it from your shops.
+          {item.learnedGapDays !== null && ` So far: about ${describeGap(item.learnedGapDays)}.`}
+        </PaperHint>
+      )}
 
-        {errors.save && (
-          <p className="error" role="alert">
-            {errors.save}
-          </p>
-        )}
-
-        {confirmingForget ? (
-          <div className={styles.confirmForget} role="alert">
-            <p>Forget “{item.name}”? It won’t be suggested any more, and its purchase history goes too.</p>
-            <DialogActions>
-              <button type="button" className="button" onClick={() => setConfirmingForget(false)}>
-                Keep it
-              </button>
-              <button
-                type="button"
-                className="button danger"
-                disabled={saving}
-                onClick={() => void handleForget()}
-              >
-                Forget item
-              </button>
-            </DialogActions>
-          </div>
-        ) : (
-          <div className={styles.footer}>
-            <button type="button" className="button ghost danger-text" onClick={() => setConfirmingForget(true)}>
-              Forget
+      <div className={paper.blank} />
+      <div className={paper.line}>
+        <button
+          type="button"
+          className={steps.removeToggle}
+          aria-expanded={forgetting}
+          onClick={() => setForgetting(!forgetting)}
+        >
+          forget item…
+        </button>
+      </div>
+      {forgetting && (
+        <div className={steps.removeChoices} role="group" aria-label={`Forget “${item.name}”`}>
+          <div className={paper.line}>
+            <button type="button" className={steps.deleteForGood} onClick={() => void forget()}>
+              forget for good
             </button>
-            <DialogActions>
-              <button type="button" className="button" onClick={onClose}>
-                Cancel
-              </button>
-              <button type="submit" className="button primary" disabled={saving}>
-                {saving ? 'Saving…' : 'Save'}
-              </button>
-            </DialogActions>
           </div>
-        )}
-      </form>
-    </Dialog>
+          <p className={`${steps.comesBack} ${styles.pencilled}`}>no more suggestions, and its history goes too</p>
+        </div>
+      )}
+    </FormDialog>
   );
 }

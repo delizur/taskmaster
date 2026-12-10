@@ -1,0 +1,167 @@
+/* A hand-drawn box over a real checkbox, which is invisible but takes the clicks and focus.
+   --box-size sets its size (18px on a task's steps). */
+.box {
+  --box-size: 18px;
+  position: relative;
+  flex-shrink: 0;
+  width: var(--box-size);
+  height: var(--box-size);
+}
+
+.box input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.box:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.box svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.box svg path {
+  fill: rgb(255 255 255 / 0.45);
+  stroke: var(--text);
+  stroke-width: 1.6;
+}
+
+/* the ink tick (24×22 for an 18px box), 1px left of and 6px above the box, overshooting its
+   top-right corner */
+.box .tick {
+  inset: auto;
+  left: calc(var(--box-size) / -18);
+  top: calc(var(--box-size) * -6 / 18);
+  width: calc(var(--box-size) * 24 / 18);
+  height: calc(var(--box-size) * 22 / 18);
+}
+
+.box .tick path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+/* Ticking, from the tap (see "Ticking a hand-drawn box"): the box gives (0–220ms) as the
+   tick is drawn (0–200ms); the pen strikes across the name (200–320ms), the word jolts as it
+   lands (300–500ms) and leaves an ink dot (310–470ms). */
+.box.inking > svg:not(.tick) {
+  animation: tick-give 220ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.tick.inking path {
+  animation: tick-draw 200ms cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes tick-give {
+  40% {
+    transform: scale(0.92);
+  }
+  75% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* the pen line through a ticked name: from 2px before the word to just past its end */
+.strike {
+  position: absolute;
+  left: -2px;
+  right: 0;
+  top: 52%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+  transform: rotate(-1.5deg) scaleX(1.02);
+  transform-origin: left center;
+}
+
+/* it starts slowly and whips across, stopping hard just past the end of the word */
+.strike.inking {
+  animation: pen-strike 120ms cubic-bezier(0.8, 0, 1, 0.6) 200ms both;
+}
+
+@keyframes pen-strike {
+  0% {
+    transform: rotate(-1.5deg) scaleX(0);
+  }
+  85% {
+    transform: rotate(-1.5deg) scaleX(1.03);
+  }
+  100% {
+    transform: rotate(-1.5deg) scaleX(1.02);
+  }
+}
+
+/* the ink dot where the pen lifted, on the right end of the line (unstretched by its scale) */
+.dot {
+  position: absolute;
+  top: -1.5px;
+  right: -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50% 45% 55% 50%;
+  background: var(--ink);
+  scale: calc(1 / 1.02) 1;
+}
+
+.strike.inking .dot {
+  animation: ink-dot 160ms ease-out 310ms both;
+}
+
+@keyframes ink-dot {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* the name jolts as the pen lands */
+:has(> .strike.inking) {
+  animation: pen-jolt 200ms ease-out 300ms;
+}
+
+@keyframes pen-jolt {
+  35% {
+    transform: translateX(1.5px) rotate(0.3deg);
+  }
+  70% {
+    transform: translateX(-0.5px);
+  }
+}
+
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .box.inking > svg:not(.tick),
+:global([data-motion='off']) .tick.inking path,
+:global([data-motion='off']) .strike.inking,
+:global([data-motion='off']) .strike.inking .dot,
+:global([data-motion='off']) :has(> .strike.inking) {
+  animation: none;
+}

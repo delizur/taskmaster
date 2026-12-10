@@ -1,21 +1,47 @@
+/* Design tokens: see DESIGN.md. Taskmaster looks like sticky notes on lined paper. */
 :root {
-  /* Urgency colors: the one place they are defined. Always paired with a label or icon. */
-  --color-urgency-green: #2f9e5b;
-  --color-urgency-yellow: #d9a400;
-  --color-urgency-orange: #e5700f;
-  --color-urgency-red: #d23c3c;
-  --color-upcoming: #94a3b8; /* projected future occurrences on the calendar */
+  /* Neutrals, the same in every theme */
+  --paper: #fffdf7;
+  --paper-rule: rgb(59 130 246 / 0.18);
+  --paper-margin: rgb(239 68 68 / 0.35);
+  --text: #1c1917;
+  --text-on-note: #292524;
+  --text-muted: #57534e;
+  --line-soft: #e7e5e4;
+  --line-dashed: #a8a29e;
+  --danger: #b91c1c;
+  --card: #ffffff;
 
-  --color-bg: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-text: #1e293b;
-  --color-text-muted: #64748b;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
-  --color-hover: #f1f5f9;
-  --color-accent: #4f46e5;
-  --color-accent-soft: #eef2ff;
-  --color-danger: #d23c3c;
+  /* Urgency tape: the same in every theme, always with its label. Text on it is --text. */
+  --tape-red: #f87171;
+  --tape-orange: #fb923c;
+  --tape-yellow: #facc15;
+  --tape-green: #4ade80;
+  --tape-none: #d6d3d1;
+  --tape-done: #e7e5e4;
+
+  --font-hand: 'Caveat', 'Segoe Print', cursive;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* the big rubber stamps (ALL DONE) */
+  --font-stamp: 'Bebas Neue', 'Impact', sans-serif;
+
+  /* The names the components use, pointed at the tokens above */
+  --color-urgency-green: var(--tape-green);
+  --color-urgency-yellow: var(--tape-yellow);
+  --color-urgency-orange: var(--tape-orange);
+  --color-urgency-red: var(--tape-red);
+  --color-upcoming: var(--line-dashed); /* projected future occurrences on the calendar */
+
+  --color-bg: var(--paper);
+  --color-surface: var(--card);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--line-soft);
+  --color-border-strong: #d6d3d1;
+  --color-hover: #f5f5f4;
+  --color-accent: var(--ink);
+  --color-accent-soft: color-mix(in srgb, var(--note) 35%, white);
+  --color-danger: var(--danger);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -26,14 +52,61 @@
   --radius-md: 8px;
   --radius-lg: 14px;
 
-  --shadow-md: 0 2px 8px rgb(15 23 42 / 0.08);
-  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.18);
+  --shadow-md: 0 2px 8px rgb(28 25 23 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(28 25 23 / 0.18);
 
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* The page's content column (on wider screens), and where the paper's red margin line
+     sits: 16px from the left on phones; on wider screens 22px into the column. */
+  --top-bar-height: 52px;
+  --content-width: 1040px;
+  --margin-line: 16px;
+
+  font-family: var(--font-body);
   line-height: 1.5;
   color: var(--color-text);
-  background: var(--color-bg);
+  background-color: var(--paper);
   -webkit-font-smoothing: antialiased;
+}
+
+@media (min-width: 721px) {
+  :root {
+    --top-bar-height: 58px;
+    --margin-line: max(22px, calc((100% - var(--content-width)) / 2 + 22px));
+  }
+}
+
+/* Themes: each sets only the sticky-note color, its folded corner and its dark accent ("ink").
+   Yellow is the default. */
+:root,
+[data-theme='yellow'] {
+  --note: #fde047;
+  --fold: #eab308;
+  --ink: #854d0e;
+}
+[data-theme='green'] {
+  --note: #86efac;
+  --fold: #22c55e;
+  --ink: #166534;
+}
+[data-theme='blue'] {
+  --note: #7dd3fc;
+  --fold: #0ea5e9;
+  --ink: #075985;
+}
+[data-theme='pink'] {
+  --note: #f9a8d4;
+  --fold: #ec4899;
+  --ink: #9d174d;
+}
+[data-theme='orange'] {
+  --note: #fdba74;
+  --fold: #f97316;
+  --ink: #9a3412;
+}
+[data-theme='purple'] {
+  --note: #c4b5fd;
+  --fold: #8b5cf6;
+  --ink: #5b21b6;
 }
 
 *,
@@ -42,8 +115,49 @@
   box-sizing: border-box;
 }
 
+/* No background on body: it would cover the paper layer below. The root's is enough. */
 body {
   margin: 0;
+}
+
+/* Lined paper: faint blue rules every 32px and a red margin line, drawn in CSS so they stay
+   sharp. Each rule is drawn at the bottom of a one-line tile that repeats (a
+   repeating-linear-gradient drops lines at some zoom levels). The paper is a fixed layer
+   behind the page, so it stays put while the page scrolls over it (background-attachment:
+   fixed would do the same, but phones ignore it). The rules start under the top bar, so none
+   sits right against its border. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent calc(var(--margin-line) - 1px),
+      var(--paper-margin) calc(var(--margin-line) - 1px),
+      var(--paper-margin) calc(var(--margin-line) + 1px),
+      transparent calc(var(--margin-line) + 1px)
+    ),
+    linear-gradient(180deg, transparent calc(100% - 1px), var(--paper-rule) calc(100% - 1px));
+  background-size:
+    100% 100%,
+    100% 32px;
+  background-position:
+    0 0,
+    0 var(--top-bar-height);
+  background-repeat: no-repeat, repeat-y;
+}
+
+/* On the Settings page the paper scrolls with the page instead, so every row stays on a
+   line (see SettingsPage). */
+[data-paper='scrolls'] body {
+  position: relative;
+}
+
+[data-paper='scrolls'] body::before {
+  position: absolute;
 }
 
 /* Keep the hidden attribute working on elements whose class sets display. */
@@ -51,9 +165,20 @@ body {
   display: none !important;
 }
 
+/* Page titles are handwritten. (Handwriting is for headings and names only; details stay in
+   the clean font.) */
 h1 {
-  font-size: 1.4rem;
+  font-family: var(--font-hand);
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.1;
   margin: 0 0 var(--space-3);
+}
+
+@media (min-width: 721px) {
+  h1 {
+    font-size: 46px;
+  }
 }
 
 /* Shared utility classes ------------------------------------------------------- */
@@ -100,7 +225,7 @@ h1 {
 .field input:focus-visible,
 .field select:focus-visible,
 .field textarea:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
 
@@ -135,7 +260,7 @@ h1 {
 }
 
 .button.primary:hover:not(:disabled) {
-  background: #4338ca;
+  background: color-mix(in srgb, var(--color-accent) 85%, black);
 }
 
 .button.danger {
@@ -145,7 +270,7 @@ h1 {
 }
 
 .button.danger:hover:not(:disabled) {
-  background: #b83232;
+  background: color-mix(in srgb, var(--color-danger) 85%, black);
 }
 
 .button.ghost {
@@ -160,6 +285,56 @@ h1 {
 .button.small {
   padding: var(--space-1) var(--space-2);
   font-size: 0.85rem;
+}
+
+/* A "sticker": the main action on a page. A sticky-note-colored label with a hard shadow,
+   tilted a little, that presses onto the page when clicked. */
+.button.sticker {
+  padding: 6px 16px 4px;
+  border: 2px solid var(--text);
+  border-radius: 0;
+  background: var(--note);
+  box-shadow: 3px 3px 0 var(--text);
+  color: var(--text);
+  font-family: var(--font-hand);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.15;
+  rotate: -1.5deg;
+  transition:
+    translate 80ms ease,
+    box-shadow 80ms ease;
+}
+
+.button.sticker:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--note) 88%, white);
+}
+
+.button.sticker:active:not(:disabled) {
+  translate: 2px 2px;
+  box-shadow: 1px 1px 0 var(--text);
+}
+
+/* Animations off (the setting, which starts out following the device) */
+[data-motion='off'] .button.sticker {
+  transition: none;
+}
+
+/* A plain text button, e.g. Rename and Delete by a page title. Its tap area is 44px tall. */
+.button.text {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.button.text:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .hint {
@@ -212,15 +387,38 @@ h1 {
 }
 
 .segmented label:has(input:focus-visible) {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
 
-.danger-text {
+/* A line written on a sticky note: 32px tall, with a faint rule along its bottom. Drawn as a
+   repeating one-line tile, like the paper, so a line that wraps gets a rule under each part. */
+.note-line {
+  min-height: 32px;
+  background-image: linear-gradient(180deg, transparent calc(100% - 1px), rgb(28 25 23 / 0.16) calc(100% - 1px));
+  background-size: 100% 32px;
+  background-repeat: repeat-y;
+}
+
+/* Hidden on screen but still read out, e.g. a field's label where the field explains itself */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.danger-text,
+.button.danger-text {
   color: var(--color-danger);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }

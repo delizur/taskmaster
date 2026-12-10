@@ -7,13 +7,15 @@ import type { DateString, Task } from '../domain/types';
 import { useCategories } from '../hooks/useCategories';
 import { useListItems } from '../hooks/useListItems';
 import styles from './Calendar.module.css';
+import { LoadingNotes } from './LoadState';
 import { TaskCard } from './TaskCard';
 import { TaskFormDialog } from './TaskFormDialog';
 
 /**
- * Everything on one day of the calendar. The task as it stands now (its due date, or today if
- * that's passed) and completions are full cards, which can be ticked off, un-ticked or have
- * their date changed. Later repeats and missed dates are shown more simply.
+ * Everything on one day of the calendar, each two lines tall on the page's lines. The task as
+ * it stands now (its due date, or today if that's passed) and completions are sticky notes,
+ * which can be ticked off, un-ticked or have their date changed. Later dates and missed ones
+ * are pencilled in.
  */
 export function DayAgenda({
   entries,
@@ -32,7 +34,7 @@ export function DayAgenda({
 
   if (entries.length === 0) return <p className="muted">{emptyMessage}</p>;
   // wait for the categories, so cards don't jump when their category tags appear
-  if (loading) return <p className="muted">Loading…</p>;
+  if (loading) return <LoadingNotes label="Loading the day" />;
 
   return (
     <>
@@ -41,6 +43,7 @@ export function DayAgenda({
           const { task } = entry;
           const category = categoriesById.get(task.categoryId);
           const key = entry.kind === 'done' ? entry.completion.id : `${entry.kind}-${task.id}`;
+          const look = entry.kind === 'missed' ? 'missed' : entry.kind === 'upcoming' && entry.estimated ? 'estimate' : 'setDate';
           return (
             <li key={key}>
               {entry.kind === 'due' || entry.kind === 'done' ? (
@@ -50,39 +53,42 @@ export function DayAgenda({
                   category={category}
                   today={today}
                   itemCount={itemCounts.get(task.categoryId)}
+                  compact
                   onEdit={() => setEditing(task)}
                 />
               ) : (
-                <article
-                  className={[styles.later, styles[entry.kind], entry.kind === 'upcoming' && entry.estimated && styles.estimated]
-                    .filter(Boolean)
-                    .join(' ')}
-                >
-                  <div className={styles.laterTitle}>
-                    <h3>{task.name}</h3>
+                <article className={`${styles.later} ${styles[look]}`}>
+                  {/* the kind of date, on neutral tape so it's never taken for urgency */}
+                  <span className={styles.laterTape}>{entryStatus(entry)}</span>
+                  <div className={styles.laterLine}>
+                    <h3 className={styles.laterName}>
+                      <span>{task.name}</span>
+                      {/* outside the name, so it stays when a long name is cut short */}
+                      {look === 'estimate' && <span aria-hidden="true">?</span>}
+                    </h3>
                     <button
                       type="button"
-                      className="button ghost small"
+                      className={styles.laterEdit}
                       aria-label={`Edit “${task.name}”`}
                       onClick={() => setEditing(task)}
                     >
                       Edit
                     </button>
                   </div>
-                  <div className={styles.laterMeta}>
-                    {category && (
-                      <Link to={`/chores/${category.id}`} className={styles.category}>
-                        {category.name}
-                      </Link>
-                    )}
-                    <span className={styles.status}>{entryStatus(entry)}</span>
-                    <span>
+                  <div className={`${styles.laterLine} ${styles.laterMeta}`}>
+                    <span className={styles.laterDetail}>
                       {entry.kind === 'missed'
                         ? 'Nothing was done for this date'
                         : entry.estimated
                           ? 'If it’s done on time'
                           : formatSchedule(task)}
                     </span>
+                    {/* last, and shortened first if the line is too short */}
+                    {category && (
+                      <Link to={`/chores/${category.id}`} className={styles.category}>
+                        <span className={styles.categoryName}>{category.name}</span>
+                      </Link>
+                    )}
                   </div>
                 </article>
               )}

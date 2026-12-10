@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { Repository, TableName } from '../storage/Repository';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { RepositoryError, type Repository, type TableName } from '../storage/Repository';
 import { useRepository } from '../storage/RepositoryContext';
 
 export interface LiveData<T> {
@@ -9,12 +9,28 @@ export interface LiveData<T> {
   loading: boolean;
   /** True while newer data is being fetched, e.g. right after a change. */
   refreshing: boolean;
+  /** What went wrong, for the user. */
   error: string | null;
+  /** The technical message behind `error`, shown small. */
+  errorDetail: string | null;
+  /** The database is missing something the app needs: a migration hasn't been run. */
+  outdated: boolean;
+  /** Loads it again after an error, showing it as loading meanwhile. */
+  retry: () => void;
 }
+
+type State<T> = Omit<LiveData<T>, 'retry'>;
 
 const REFRESH_DELAY_MS = 50;
 
-const INITIAL: LiveData<never> = { data: undefined, loading: true, refreshing: true, error: null };
+const INITIAL: State<never> = {
+  data: undefined,
+  loading: true,
+  refreshing: true,
+  error: null,
+  errorDetail: null,
+  outdated: false,
+};
 
 /**
  * Loads data from the repository and loads it again whenever one of `tables` changes,
@@ -26,7 +42,8 @@ export function useLiveData<T>(
   tables: readonly TableName[],
 ): LiveData<T> {
   const repository = useRepository();
-  const [state, setState] = useState<LiveData<T>>(INITIAL);
+  const [state, setState] = useState<State<T>>(INITIAL);
+  const runRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     let active = true;
@@ -40,7 +57,7 @@ export function useLiveData<T>(
         const data = await load(repository);
         // ignore responses that arrive after a newer request, or after unmount
         if (active && request === latestRequest) {
-          setState({ data, loading: false, refreshing: false, error: null });
+          setState({ data, loading: false, refreshing: false, error: null, errorDetail: null, outdated: false });
         }
       } catch (error) {
         if (active && request === latestRequest) {
@@ -49,6 +66,8 @@ export function useLiveData<T>(
             loading: false,
             refreshing: false,
             error: (error as Error).message,
+            errorDetail: error instanceof RepositoryError ? (error.detail ?? null) : null,
+            outdated: error instanceof RepositoryError && error.outdated,
           }));
         }
       }
@@ -64,17 +83,26 @@ export function useLiveData<T>(
       pending = window.setTimeout(() => void run(), REFRESH_DELAY_MS);
     }
 
+    runRef.current = () => void run();
     void run();
     const unsubscribe = repository.onChange((table) => {
       if (tables.includes(table)) scheduleRun();
     });
+    // back online: load it again, in case it failed while offline
+    window.addEventListener('online', scheduleRun);
 
     return () => {
       active = false;
       window.clearTimeout(pending);
       unsubscribe();
+      window.removeEventListener('online', scheduleRun);
     };
   }, [repository, load, tables]);
 
-  return state;
+  const retry = useCallback(() => {
+    setState((prev) => ({ ...prev, loading: true, error: null, errorDetail: null, outdated: false }));
+    runRef.current();
+  }, []);
+
+  return { ...state, retry };
 }

@@ -1,12 +1,15 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import type { CompletedTask } from '../domain/tasks';
 import type { Category, DateString, Task } from '../domain/types';
+import { useGlide } from '../hooks/useGlide';
+import { useHeldCompletions } from '../hooks/useHeldCompletions';
 import { TaskCard } from './TaskCard';
 import { TaskFormDialog } from './TaskFormDialog';
 import styles from './TaskList.module.css';
 
 /**
  * Open tasks in the order given, then the ones completed today, crossed off under "Completed".
+ * A task just marked done keeps its place until its stamp has landed, then glides down.
  * Each task can be edited. With `categories`, each card also shows a link to its category.
  * Tasks in a category found in `itemCounts` (a shopping list) are planned shops.
  */
@@ -16,7 +19,7 @@ export function TaskList({
   today,
   categories,
   itemCounts,
-  emptyMessage,
+  empty,
 }: {
   open: Task[];
   completed: CompletedTask[];
@@ -24,18 +27,21 @@ export function TaskList({
   categories?: ReadonlyMap<string, Category>;
   /** How many items are on each shopping list, by category id. */
   itemCounts?: ReadonlyMap<string, number>;
-  /** Shown when there are no open tasks. */
-  emptyMessage: ReactNode;
+  /** Shown when there are no open tasks (see EmptyState). */
+  empty: ReactNode;
 }) {
   const [editing, setEditing] = useState<Task | null>(null);
   const completedHeadingId = useId();
+  const shown = useHeldCompletions(open, completed);
+  const root = useRef<HTMLDivElement>(null);
+  useGlide(root);
 
   return (
-    <>
-      {open.length > 0 ? (
+    <div ref={root}>
+      {shown.open.length > 0 ? (
         <ul className={styles.list}>
-          {open.map((task) => (
-            <li key={task.id}>
+          {shown.open.map((task) => (
+            <li key={task.id} data-glide={task.id}>
               <TaskCard
                 task={task}
                 category={categories?.get(task.categoryId)}
@@ -47,17 +53,17 @@ export function TaskList({
           ))}
         </ul>
       ) : (
-        <p className="muted">{emptyMessage}</p>
+        empty
       )}
 
-      {completed.length > 0 && (
+      {shown.completed.length > 0 && (
         <section className={styles.completed} aria-labelledby={completedHeadingId}>
-          <h2 id={completedHeadingId} className={styles.completedHeading}>
-            Completed <span className={styles.count}>{completed.length}</span>
+          <h2 id={completedHeadingId} className={styles.completedHeading} data-glide="completed-heading">
+            Completed <span className={styles.count}>{shown.completed.length}</span>
           </h2>
           <ul className={styles.list}>
-            {completed.map(({ task, completion }) => (
-              <li key={task.id}>
+            {shown.completed.map(({ task, completion }) => (
+              <li key={task.id} data-glide={task.id}>
                 <TaskCard
                   task={task}
                   completion={completion}
@@ -81,6 +87,6 @@ export function TaskList({
           onClose={() => setEditing(null)}
         />
       )}
-    </>
+    </div>
   );
 }

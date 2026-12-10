@@ -11,43 +11,61 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  /* a fixed height, so the Settings page's lines can start right under it */
+  height: var(--top-bar-height);
+  padding: 0 var(--space-4);
+  background: rgb(255 253 247 / 0.94);
+  border-bottom: 1.5px solid var(--line-soft);
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 700;
-  font-size: 1.1rem;
+  font-size: 17px;
 }
 
 .nav {
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .navLink {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  color: var(--color-text-muted);
+  color: var(--text);
   text-decoration: none;
   font-weight: 500;
+  /* so the note behind the active item stays behind its label, not behind the page */
+  isolation: isolate;
 }
 
-.navLink:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+/* The active item has a small sticky note behind it */
+.navLink::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  background: var(--note);
+  box-shadow: 0 4px 8px -4px rgb(28 25 23 / 0.45);
+  transform: rotate(-2deg);
+  opacity: 0;
+}
+
+.navLink.active::before {
+  opacity: 1;
 }
 
 .navLink.active {
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* Hover: a lighter note behind the link, without the shadow */
+.navLink:hover:not(.active)::before {
+  opacity: 1;
+  background: color-mix(in srgb, var(--note) 45%, var(--paper));
+  box-shadow: none;
 }
 
 .navIcon {
@@ -60,16 +78,146 @@
   stroke-linejoin: round;
 }
 
-.signOut {
+/* The theme picker and Settings, on the right */
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
+}
+
+/* Settings: a hand-drawn cog (and "Settings" on wider screens), with the same small sticky
+   note behind it as the nav links while on the page */
+.settings {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+  isolation: isolate;
+}
+
+.settings::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  background: var(--note);
+  box-shadow: 0 4px 8px -4px rgb(28 25 23 / 0.45);
+  transform: rotate(-2deg);
+  opacity: 0;
+}
+
+.settings:hover:not(.active)::before {
+  opacity: 1;
+  background: color-mix(in srgb, var(--note) 45%, var(--paper));
+  box-shadow: none;
+}
+
+.cog {
+  width: 24px;
+  height: 24px;
+  rotate: -8deg;
+}
+
+.cog path {
+  fill: #d6d3d1;
+  stroke: var(--text);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.cog circle {
+  fill: var(--paper);
+  stroke: var(--text);
+  stroke-width: 1.6;
+}
+
+/* on phones the cog alone (its link is labelled Settings) */
+.settingsLabel {
+  display: none;
 }
 
 .main {
   flex: 1;
   width: 100%;
-  max-width: 960px;
+  max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-4);
+  /* Content starts 32px into the column, clear of the paper's margin line at 16px */
+  padding: var(--space-4) var(--space-4) var(--space-4) 32px;
+}
+
+/* Wider screens: one row of logo, nav, theme and Settings over a
+   1040px column, with the margin line 22px into it. See "Desktop layout" in DESIGN.md. */
+@media (min-width: 721px) {
+  .header {
+    padding: 0 24px;
+  }
+
+  .brand {
+    font-size: 18px;
+  }
+
+  .brand svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .nav {
+    gap: 6px;
+  }
+
+  .navLink {
+    min-height: 0;
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+
+  .navIcon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .settings {
+    min-height: 0;
+    padding: 7px 12px;
+    font-size: 14px;
+  }
+
+  .settings.active {
+    font-weight: 700;
+  }
+
+  .settings.active::before {
+    opacity: 1;
+  }
+
+  .settingsLabel {
+    display: inline;
+  }
+
+  /* a smaller, grey cog beside the word */
+  .cog {
+    width: 18px;
+    height: 18px;
+    rotate: none;
+  }
+
+  .cog path {
+    stroke: #78716c;
+  }
+
+  .cog circle {
+    stroke: #78716c;
+  }
+
+  .main {
+    padding: 22px 24px 48px 40px;
+  }
 }
 
 /* Phones: navigation moves to a tab bar at the bottom of the screen, within thumb reach. */
@@ -77,21 +225,40 @@
   .nav {
     position: fixed;
     inset: auto 0 0 0;
+    align-items: center;
     justify-content: space-around;
-    padding: var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom));
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-border);
+    height: calc(74px + env(safe-area-inset-bottom));
+    padding: 0 var(--space-2) env(safe-area-inset-bottom);
+    background: var(--paper);
+    border-top: 1.5px solid var(--text);
   }
 
   .navLink {
-    flex: 1;
+    flex: 0 1 96px;
     flex-direction: column;
+    justify-content: center;
     gap: 2px;
-    font-size: 0.75rem;
+    min-height: 56px;
+    font-size: 12px;
+  }
+
+  .navIcon {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* room for the theme dots between the logo and Sign out */
+  .header {
+    gap: var(--space-2);
+    padding-inline: 12px;
+  }
+
+  .end {
+    gap: 4px;
   }
 
   .main {
     /* keep content clear of the bottom tab bar */
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    padding-bottom: calc(74px + var(--space-4) + env(safe-area-inset-bottom));
   }
 }

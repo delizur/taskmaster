@@ -1,0 +1,41 @@
+/* 2px wider than the word on each side, 27px tall, its bottom 4.5px below the word's line */
+.loop {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: -4.5px;
+  width: calc(100% + 4px);
+  height: 27px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.loop path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+/* drawn backwards along the path, which gives the approved direction */
+.justPicked path {
+  animation: circle 320ms cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes circle {
+  from {
+    stroke-dashoffset: -1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Animations off (the setting, which starts out following the device) */
+:global([data-motion='off']) .justPicked path {
+  animation: none;
+}

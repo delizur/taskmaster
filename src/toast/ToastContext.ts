@@ -1,7 +1,11 @@
 import { createContext, useContext } from 'react';
 
 export interface ToastOptions {
+  /** Said first, in bold, e.g. "“Vacuum” done." */
+  lead?: string;
   message: string;
+  /** Shows a small DONE stamp, for a task just completed. */
+  stamp?: boolean;
   tone?: 'info' | 'error';
   /** A button in the toast, such as Undo. */
   action?: { label: string; run: () => Promise<void> };

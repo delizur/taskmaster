@@ -91,6 +91,8 @@ export interface ListItem {
   addedAt: string;
   /** The day it was last ticked off as bought, on this device's calendar. */
   tickedOffOn: DateString | null;
+  /** When it was last ticked off (an ISO timestamp), for when it leaves Bought today. */
+  tickedOffAt: string | null;
   /** The day it was last bought. */
   lastBoughtOn: DateString | null;
   /** "Usually needed again after" this many days, as set by the user. */

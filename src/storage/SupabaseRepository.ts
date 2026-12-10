@@ -89,6 +89,7 @@ function toListItem(row: ListItemRow): ListItem {
     needed: row.needed,
     addedAt: row.added_at,
     tickedOffOn: row.bought_at === null ? null : toDateString(new Date(row.bought_at)),
+    tickedOffAt: row.bought_at,
     lastBoughtOn: row.last_bought_on,
     usualGapDays: row.usual_gap_days,
     learnedGapDays: row.learned_gap_days,
@@ -180,15 +181,18 @@ function toRepositoryError(error: PostgrestError, action: string): RepositoryErr
   }
   // P0001 = raised by our database functions, with a message meant for the user
   if (error.code === 'P0001') return new RepositoryError(error.message);
-  // A function (PGRST202) or column (42703, PGRST204) the app expects doesn't exist:
-  // a migration hasn't been run on this Supabase project.
-  if (error.code === 'PGRST202' || error.code === 'PGRST204' || error.code === '42703') {
+  // A function (PGRST202), column (42703, PGRST204) or table (PGRST205, 42P01) the app
+  // expects doesn't exist: a migration hasn't been run on this Supabase project.
+  const detail = error.code ? `${error.code}: ${error.message}` : error.message;
+  if (['PGRST202', 'PGRST204', 'PGRST205', '42703', '42P01'].includes(error.code)) {
     return new RepositoryError(
       'The database needs updating: run the newest file in supabase/migrations in the Supabase SQL Editor.',
+      detail,
+      true,
     );
   }
   console.error(`Supabase error while trying to ${action}:`, error);
-  return new RepositoryError(`Couldn't ${action}. Check your connection and try again.`);
+  return new RepositoryError(`Couldn't ${action}. Check your connection and try again.`, detail);
 }
 
 /**

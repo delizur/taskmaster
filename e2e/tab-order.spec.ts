@@ -91,8 +91,9 @@ test('a tab can be moved with the keyboard', async ({ page, extraCategory }) => 
   await announced(/cancelled/);
   await expect.poll(() => shownOrder(page, mine)).toEqual([b.name, a.name]);
 
-  // Enter still opens it
+  // Enter still opens it (at a person's pace: clicks are ignored for a moment after a drag
+  // ends, so the drag can't open the tab)
   await tabB.focus();
-  await page.keyboard.press('Enter');
+  await press('Enter');
   await expect(page).toHaveURL(new RegExp(`/chores/${b.id}$`));
 });

@@ -1,20 +1,17 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { MonthView, WeekView } from '../components/CalendarViews';
+import { CalendarKey, MonthView, WeekView } from '../components/CalendarViews';
 import { DayAgenda } from '../components/DayAgenda';
+import { LoadError, LoadingNotes } from '../components/LoadState';
 import { TaskFormDialog } from '../components/TaskFormDialog';
-import {
-  localWeekStart,
-  stepView,
-  viewRange,
-  viewTitle,
-  type CalendarView,
-} from '../domain/calendar';
+import { stepView, viewRange, viewTitle, type CalendarView } from '../domain/calendar';
 import { isDateString } from '../domain/dates';
 import type { DateString, Task } from '../domain/types';
 import { useCalendar } from '../hooks/useCalendar';
 import { useCategories } from '../hooks/useCategories';
+import { useLineSnap } from '../hooks/useLineSnap';
 import { useToday } from '../hooks/useToday';
+import { useWeekStart } from '../hooks/useDeviceSettings';
 import styles from './CalendarPage.module.css';
 
 const VIEWS: { value: CalendarView; label: string }[] = [
@@ -22,6 +19,10 @@ const VIEWS: { value: CalendarView; label: string }[] = [
   { value: 'week', label: 'Week' },
   { value: 'day', label: 'Day' },
 ];
+
+/** Hand-drawn ‹ and › (36×36). */
+const PREVIOUS_PATH = 'M21.5 9.5 C 18.6 12.6, 16 15.4, 13.2 18.2 C 15.8 21, 18.6 23.9, 21.8 26.6';
+const NEXT_PATH = 'M14.5 9.5 C 17.4 12.6, 20 15.4, 22.8 18.2 C 20.2 21, 17.4 23.9, 14.2 26.6';
 
 const STEP_LABELS: Record<CalendarView, [string, string]> = {
   month: ['Previous month', 'Next month'],
@@ -42,9 +43,11 @@ export function CalendarPage() {
   const view = (VIEWS.find((v) => v.value === params.get('view'))?.value ?? 'month') satisfies CalendarView;
   const rawDate = params.get('date');
   const date: DateString = rawDate && isDateString(rawDate) ? rawDate : today;
-  const weekStartsOn = useMemo(() => localWeekStart(), []);
+  const [weekStart] = useWeekStart();
+  const weekStartsOn = weekStart === 'sunday' ? 0 : 1;
   const range = useMemo(() => viewRange(view, date, weekStartsOn), [view, date, weekStartsOn]);
-  const { days, loading, error } = useCalendar(range, today);
+  const { days, ...status } = useCalendar(range, today);
+  const { loading, error } = status;
   const { categories } = useCategories();
   const [editing, setEditing] = useState<Task | null>(null);
   const editingShop = editing && categories.find((c) => c.id === editing.categoryId)?.kind === 'list';
@@ -57,28 +60,33 @@ export function CalendarPage() {
 
   const [previousLabel, nextLabel] = STEP_LABELS[view];
 
+  // the day is laid out on the page's lines: its title, and then its cards
+  const sectionRef = useRef<HTMLElement>(null);
+  const agendaRef = useRef<HTMLDivElement>(null);
+  useLineSnap([sectionRef, agendaRef], view === 'day');
+
   return (
-    <section aria-labelledby={`${ids}-title`}>
+    <section ref={sectionRef} aria-labelledby={`${ids}-title`}>
       <div className={styles.toolbar}>
-        <h1 id={`${ids}-title`} className={styles.title}>
-          {viewTitle(view, date, weekStartsOn)}
+        <h1 id={`${ids}-title`} className={`${styles.title} ${view === 'day' ? styles.dayTitle : ''}`}>
+          {viewTitle(view, date, weekStartsOn, today)}
         </h1>
         <div className={styles.controls}>
           <div className={styles.stepper}>
             <button
               type="button"
-              className="button ghost small"
+              className={styles.step}
               aria-label={previousLabel}
               title={previousLabel}
               onClick={() => show({ date: stepView(view, date, -1) })}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 6l-6 6 6 6" />
+              <svg viewBox="0 0 36 36" aria-hidden="true">
+                <path d={PREVIOUS_PATH} />
               </svg>
             </button>
             <button
               type="button"
-              className="button small"
+              className={styles.today}
               disabled={date === today}
               onClick={() => show({ date: today })}
             >
@@ -86,17 +94,17 @@ export function CalendarPage() {
             </button>
             <button
               type="button"
-              className="button ghost small"
+              className={styles.step}
               aria-label={nextLabel}
               title={nextLabel}
               onClick={() => show({ date: stepView(view, date, 1) })}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 6l6 6-6 6" />
+              <svg viewBox="0 0 36 36" aria-hidden="true">
+                <path d={NEXT_PATH} />
               </svg>
             </button>
           </div>
-          <fieldset className="segmented" aria-label="View">
+          <fieldset className={styles.views} aria-label="View">
             {VIEWS.map((v) => (
               <label key={v.value}>
                 <input
@@ -112,41 +120,47 @@ export function CalendarPage() {
         </div>
       </div>
 
-      {error ? (
-        <p className="error">{error}</p>
+      {view === 'day' ? (
+        <div ref={agendaRef}>
+          {error ? (
+            <LoadError
+              heading="The calendar didn’t load."
+              back="It’ll appear here as soon as it’s back."
+              status={status}
+            />
+          ) : loading ? (
+            <LoadingNotes label="Loading the day" />
+          ) : (
+            <DayAgenda entries={days.get(date) ?? []} today={today} />
+          )}
+        </div>
+      ) : error ? (
+        <LoadError heading="The calendar didn’t load." back="It’ll appear here as soon as it’s back." status={status} />
       ) : loading ? (
         <p className="muted">Loading…</p>
-      ) : view === 'month' ? (
-        <MonthView
-          range={range}
-          month={date}
-          days={days}
-          today={today}
-          onOpenDay={(day) => show({ view: 'day', date: day })}
-          onOpenTask={setEditing}
-        />
-      ) : view === 'week' ? (
-        <WeekView
-          range={range}
-          days={days}
-          today={today}
-          onOpenDay={(day) => show({ view: 'day', date: day })}
-          onOpenTask={setEditing}
-        />
       ) : (
-        <DayAgenda entries={days.get(date) ?? []} today={today} />
+        <>
+          {view === 'month' ? (
+            <MonthView
+              range={range}
+              month={date}
+              days={days}
+              today={today}
+              onOpenDay={(day) => show({ view: 'day', date: day })}
+              onOpenTask={setEditing}
+            />
+          ) : (
+            <WeekView
+              range={range}
+              days={days}
+              today={today}
+              onOpenDay={(day) => show({ view: 'day', date: day })}
+              onOpenTask={setEditing}
+            />
+          )}
+          <CalendarKey marks={view === 'month'} />
+        </>
       )}
-
-      <p className={styles.legend}>
-        <span className={styles.key}>
-          <span className={`${styles.swatch} ${styles.estimatedSwatch}`} aria-hidden="true" />
-          Estimated: counted from when it’s next done, so it may move
-        </span>
-        <span className={styles.key}>
-          <span className={`${styles.swatch} ${styles.missedSwatch}`} aria-hidden="true" />
-          Missed: a set date that passed without it being done
-        </span>
-      </p>
 
       {editing && (
         <TaskFormDialog

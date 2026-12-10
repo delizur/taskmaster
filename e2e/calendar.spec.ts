@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { format } from 'date-fns';
+import { viewTitle } from '../src/domain/calendar';
 import { fromDateString } from '../src/domain/dates';
 import { daysFromToday, expect, test } from './support';
 
@@ -33,7 +34,7 @@ test('a day shows what was done and missed, what is due, and estimated repeats',
   // done a day late, on the day it was done
   await page.goto(`/calendar?view=day&date=${daysFromToday(-20)}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    format(fromDateString(daysFromToday(-20)), 'EEEE, MMMM d, yyyy'),
+    viewTitle('day', daysFromToday(-20), 0, daysFromToday(0)),
   );
   await expect(card(page, 'Bins out')).toContainText('Done');
   await expect(card(page, 'Bins out').getByRole('button', { name: 'Mark “Bins out” not done' })).toBeVisible();
@@ -51,12 +52,12 @@ test('a day shows what was done and missed, what is due, and estimated repeats',
   await page.goto(`/calendar?view=day&date=${daysFromToday(3)}`);
   await expect(card(page, 'Vacuum')).toContainText('Due in 3 days');
   await page.goto(`/calendar?view=day&date=${daysFromToday(10)}`);
-  await expect(card(page, 'Vacuum')).toContainText('Estimated');
+  await expect(card(page, 'Vacuum')).toContainText('Estimate');
   await expect(card(page, 'Vacuum')).toContainText('If it’s done on time');
 
   // fixed dates are exact
   await page.goto(`/calendar?view=day&date=${daysFromToday(7)}`);
-  await expect(card(page, 'Bins out')).toContainText('Due');
+  await expect(card(page, 'Bins out')).toContainText('Set date');
   await expect(card(page, 'Bins out')).toContainText('Every');
 });
 
@@ -72,8 +73,10 @@ test('in the month, a day opens the day view and a task opens the task', async (
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(/\/calendar$/);
 
-  // a day: the day view
-  await page.getByRole('button', { name: new RegExp(`^${dayLabel(0)}, [0-9]+ tasks?$`) }).click();
+  // a day: the day view (its corner, clear of the task on it)
+  await page
+    .getByRole('button', { name: new RegExp(`^${dayLabel(0)}, [0-9]+ tasks?$`) })
+    .click({ position: { x: 6, y: 6 } });
   await expect(page).toHaveURL(new RegExp(`view=day&date=${daysFromToday(0)}`));
   await expect(card(page, 'Water plants')).toContainText('Due today');
 

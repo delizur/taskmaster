@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { daysFromToday, expect, test, TEST_PREFIX } from './support';
 
 // Shopping lists: list tabs with items that are added when needed and ticked off when bought.
@@ -7,11 +7,65 @@ function region(page: Page, name: RegExp) {
   return page.getByRole('region', { name });
 }
 
+/** The animations running on (or in) an element, by the part of their name that isn't CSS modules'. */
+function animationsOn(element: Locator) {
+  return element.evaluate((el) =>
+    el
+      .getAnimations({ subtree: true })
+      .filter((a): a is CSSAnimation => 'animationName' in a)
+      .map((a) => a.animationName.match(/row-fold|row-unfold|receipt-print|pen-strike/)?.[0])
+      .filter(Boolean)
+      .sort(),
+  );
+}
+
+test('a ticked item is inked in, folds away and drops onto the receipt; unticked, it unfolds', async ({
+  page,
+  list,
+}) => {
+  await page.goto(`/chores/${list.id}`);
+  const field = page.getByLabel(`Add to ${list.name}`);
+  await field.fill('Butter');
+  await field.press('Enter');
+  const onList = region(page, /^On the list/);
+  const row = onList.getByRole('listitem').filter({ hasText: 'Butter' });
+  await expect(row).toBeVisible();
+
+  await row.getByRole('checkbox').click();
+  // struck through, and the row folds shut after a moment
+  expect(await animationsOn(row)).toEqual(['pen-strike', 'row-fold']);
+  const receipt = region(page, /^Bought today/);
+  const printed = receipt.getByRole('listitem').filter({ hasText: 'Butter' });
+  await expect(printed).toBeVisible();
+  await expect(row).toBeHidden();
+  expect(await animationsOn(printed)).toEqual(['receipt-print']);
+
+  // unticked: straight back on the list, unfolding
+  await receipt.getByRole('checkbox', { name: 'Butter bought, untick to put it back' }).click();
+  await expect(row).toBeVisible();
+  expect(await animationsOn(row)).toEqual(['row-unfold']);
+  await expect(receipt).toBeHidden();
+});
+
+test('with reduced motion, a ticked item moves at once', async ({ page, list }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`/chores/${list.id}`);
+  const field = page.getByLabel(`Add to ${list.name}`);
+  await field.fill('Jam');
+  await field.press('Enter');
+  const onList = region(page, /^On the list/);
+  await onList.getByRole('checkbox', { name: 'Jam' }).click();
+  const receipt = region(page, /^Bought today/);
+  // no waiting for the fold: it's on the receipt within a frame or two
+  await expect(receipt.getByRole('listitem').filter({ hasText: 'Jam' })).toBeVisible({ timeout: 300 });
+  expect(await animationsOn(receipt)).toEqual([]);
+});
+
 test('a new tab can be a shopping list', async ({ page, db, category }) => {
   const name = `${TEST_PREFIX} Hardware ${Date.now().toString(36)}`;
   try {
     await page.goto(`/chores/${category.id}`);
-    await page.getByRole('button', { name: '+ Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Add a category' }).click();
     const dialog = page.getByRole('dialog', { name: 'New category' });
     await dialog.getByLabel('Name').fill(name);
     await dialog.getByLabel('Shopping list').check();
@@ -20,7 +74,7 @@ test('a new tab can be a shopping list', async ({ page, db, category }) => {
 
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(page.getByLabel(`Add to ${name}`)).toBeVisible();
-    await expect(page.getByText('Nothing on the list. Add what you need above.')).toBeVisible();
+    await expect(page.getByText('Nothing on the list.')).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add task' })).toBeHidden();
   } finally {
     await db.from('categories').delete().eq('name', name);
@@ -96,7 +150,7 @@ test('items probably needed again are suggested, not added', async ({ page, db, 
     /^Coffee\s*bought 15 days ago · usually every 2 weeks/,
     /^Milk\s*bought 8 days ago · usually every week/,
   ]);
-  await expect(page.getByText('Nothing on the list. Add what you need above.')).toBeVisible();
+  await expect(page.getByText('Nothing on the list.')).toBeVisible();
 
   await suggestions.getByRole('button', { name: 'Not yet for “Coffee”' }).click();
   await suggestions.getByRole('button', { name: 'Add “Milk” to the list' }).click();
@@ -131,26 +185,37 @@ test('how often an item is bought is learned from its purchases', async ({ page,
   await expect(region(page, /^Probably time again/)).toContainText('Yogurtbought 8 days ago · usually every week');
 
   await page.getByRole('button', { name: 'Edit “Yogurt”' }).click();
-  await expect(page.getByRole('dialog')).toContainText('From your purchases: about every week.');
+  await expect(page.getByRole('dialog')).toContainText('So far: about every week.');
 });
 
 test('an item can be given a note and a usual gap, or forgotten', async ({ page, list, seedItem }) => {
   await seedItem({ name: 'Milk' });
   await page.goto(`/chores/${list.id}`);
   await page.getByRole('button', { name: 'Edit “Milk”' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Edit “Milk”' });
+  const dialog = page.getByRole('dialog', { name: 'Edit item' });
+  await expect(dialog.getByLabel('Name')).toHaveValue('Milk');
+  await expect(dialog).toContainText('Leave it blank and Taskmaster learns it from your shops.');
   await dialog.getByLabel('Note').fill('2L, semi-skimmed');
-  await dialog.getByLabel('Number of').fill('1');
-  await dialog.getByLabel('Unit').selectOption('week');
+  await dialog.getByLabel('Number').fill('1');
+  // singular for one
+  await dialog.getByRole('radio', { name: 'week', exact: true }).check();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await expect(region(page, /^On the list/)).toContainText('Milk2L, semi-skimmed');
 
   await page.getByRole('button', { name: 'Edit “Milk”' }).click();
-  await expect(dialog.getByLabel('Number of')).toHaveValue('1');
-  await expect(dialog.getByLabel('Unit')).toHaveValue('week');
-  await dialog.getByRole('button', { name: 'Forget' }).click();
-  await dialog.getByRole('button', { name: 'Forget item' }).click();
+  await expect(dialog.getByLabel('Number')).toHaveValue('1');
+  await expect(dialog.getByRole('radio', { name: 'week', exact: true })).toBeChecked();
+
+  // forgetting is behind "forget item…", which shows and hides the choice
+  const toggle = dialog.getByRole('button', { name: 'forget item…' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(dialog).toContainText('no more suggestions, and its history goes too');
+  await toggle.click();
+  await expect(dialog.getByRole('button', { name: 'forget for good' })).toBeHidden();
+  await toggle.click();
+  await dialog.getByRole('button', { name: 'forget for good' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('Nothing on the list. Add what you need above.')).toBeVisible();
+  await expect(page.getByText('Nothing on the list.')).toBeVisible();
 });

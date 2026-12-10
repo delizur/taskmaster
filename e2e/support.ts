@@ -1,6 +1,7 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Locator } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { firstCycle, oneOffCycle } from '../src/domain/recurrence';
+import { viewTitle } from '../src/domain/calendar';
 import { toDateString } from '../src/domain/dates';
 import type { Interval, Schedule, Subtask } from '../src/domain/types';
 
@@ -189,3 +190,24 @@ export const test = base.extend<
 });
 
 export { expect };
+
+/** A row of the task form's schedule, e.g. "Next due", which opens its picker. */
+export function scheduleRow(dialog: Locator, label: string): Locator {
+  return dialog.getByRole('button', { name: new RegExp(`^${label}\\b`) });
+}
+
+/** Opens a schedule row of the task form (e.g. "Next due") and picks `date` on its calendar. */
+export async function pickDate(dialog: Locator, label: string, date: string): Promise<void> {
+  const row = scheduleRow(dialog, label);
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+  const target = viewTitle('month', date, 0);
+  const shown = dialog.getByText(/^[A-Z][a-z]+ \d{4}$/);
+  for (let i = 0; i < 36; i++) {
+    const title = await shown.textContent();
+    if (title === target) break;
+    const forwards = date.slice(0, 7) > toDateString(new Date(`1 ${title}`)).slice(0, 7);
+    await dialog.getByRole('button', { name: forwards ? 'Next month' : 'Previous month' }).click();
+    await expect(shown).not.toHaveText(title ?? '');
+  }
+  await dialog.getByRole('button', { name: viewTitle('day', date, 0), exact: true }).click();
+}

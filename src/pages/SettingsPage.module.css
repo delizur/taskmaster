@@ -1,0 +1,220 @@
+/* Settings, on the paper's lines: every block is a whole number of 32px lines, starting right
+   under the top bar, with text sitting just above its line. The paper scrolls with this page
+   (see index.css), so the rows stay on the lines. */
+
+/* Starts right under the top bar: back over the main area's top padding (see Layout) */
+.page {
+  --line: 32px;
+  margin-top: calc(-1 * var(--space-4));
+  padding-bottom: var(--line);
+}
+
+/* "Settings": two lines, sitting on the second */
+.title {
+  display: flex;
+  align-items: flex-end;
+  height: calc(2 * var(--line));
+  margin: 0;
+  padding-bottom: 1px;
+  line-height: 1;
+}
+
+/* Each section heading is two lines, so there's always an empty line above it */
+.sectionTitle {
+  display: flex;
+  align-items: flex-end;
+  height: calc(2 * var(--line));
+  margin: 0;
+  padding-bottom: 1px;
+  font-family: var(--font-hand);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* One line of text, sitting on its rule */
+.line {
+  display: flex;
+  align-items: flex-end;
+  min-height: var(--line);
+  margin: 0;
+  padding-bottom: 4px;
+  line-height: 1;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.email {
+  font-size: 15px;
+}
+
+.blank {
+  height: var(--line);
+}
+
+/* Handwritten choices, one line tall, each at least 44px wide */
+.picks {
+  --picks-line: var(--line);
+  --picks-font: 22px;
+  --picks-min-width: 44px;
+}
+
+/* Note color: mini sticky notes, each four lines tall with its name on the last line: 3 by 2
+   on phones, one row of six where there's room */
+.colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  max-width: calc(6 * 88px);
+}
+
+.color {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: calc(4 * var(--line));
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.current {
+  color: var(--text);
+}
+
+/* the radio is invisible but covers the note and its name */
+.color input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.color:has(input:focus-visible) .miniNote {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.miniNote {
+  --size: 56px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  margin-bottom: 14px;
+  background: linear-gradient(315deg, transparent 8.5px, var(--note) 0);
+  filter: drop-shadow(0 2px 2px rgb(28 25 23 / 0.3));
+  rotate: -2deg;
+}
+
+.miniNote::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(315deg, transparent 50%, var(--fold) 50%);
+}
+
+.color:nth-child(even) .miniNote {
+  rotate: 2deg;
+}
+
+.color:nth-child(3n) .miniNote {
+  rotate: -1deg;
+}
+
+.color:hover .miniNote {
+  translate: 0 -2px;
+}
+
+.colorName {
+  display: flex;
+  align-items: flex-end;
+  height: var(--line);
+  padding-bottom: 2px;
+  font-family: var(--font-hand);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* the hand-drawn tick, in that theme's ink */
+.tick {
+  width: 30px;
+  height: 28px;
+  overflow: visible;
+}
+
+.tick path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A sticker in the middle of a two-line block */
+.stickerBlock {
+  display: flex;
+  align-items: center;
+  height: calc(2 * var(--line));
+}
+
+/* white, so it isn't mistaken for the page's main action */
+:global(.button.sticker).whiteSticker {
+  min-height: 44px;
+  background: var(--card);
+}
+
+:global(.button.sticker).whiteSticker:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--note) 25%, white);
+}
+
+/* Wider screens: a 760px column, labels in a 200px column on the left and their controls on
+   the right; the notes in one row of six. */
+@media (min-width: 721px) {
+  .page {
+    max-width: 760px;
+    margin-top: -22px;
+  }
+
+  .title {
+    font-size: 46px;
+  }
+
+  .setting {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+
+  /* on the first line of its control */
+  .setting > .label {
+    align-self: start;
+  }
+
+  .miniNote {
+    --size: 64px;
+    margin-bottom: 6px;
+  }
+
+  .stickerBlock {
+    margin-left: 216px;
+  }
+}

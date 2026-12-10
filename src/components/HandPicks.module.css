@@ -1,0 +1,54 @@
+/* Handwritten choices on a line, e.g. "Daily · Weekly · Biweekly · Monthly". Sized for the
+   Form dialog's 30px lines; --picks-line, --picks-font and --picks-min-width change that. */
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: var(--space-2);
+  min-height: var(--picks-line, 30px);
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: var(--picks-font, 21px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.item {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  height: var(--picks-line, 30px);
+  padding-bottom: 2px;
+}
+
+.pick {
+  position: relative;
+  min-width: var(--picks-min-width, 0);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* the radio is invisible but covers its word, and a little round it to make the tap area */
+.pick input {
+  position: absolute;
+  inset: -8px -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 16px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pick:hover {
+  color: var(--text);
+}
+
+.pick:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 5px;
+}
+
+.current,
+.current:hover {
+  color: var(--ink);
+}
