@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" xmlns:c2pa="http://c2pa.org/manifest">
   <defs></defs>
-  <rect width="512" height="512" rx="112" fill="#1C1917"/>
-  <g transform="translate(256 256) scale(2.6) translate(-80 -80)">
+  <rect width="512" height="512" rx="112" fill="#FFFFFF"/>
+  <g transform="translate(256 256) scale(4) translate(-80 -80)">
   <path d="M24 32 Q24 24 32 24 H136 V102 L102 136 H32 Q24 136 24 128 Z" fill="#FACC15"/>
   <path d="M136 102 H110 Q102 102 102 110 V136 Z" fill="#CA8A04"/>
   <path d="M42 62 L56 76 L84 46" fill="none" stroke="#1C1917" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>

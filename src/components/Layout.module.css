@@ -86,8 +86,8 @@
   margin-left: auto;
 }
 
-/* Settings: a hand-drawn cog (and "Settings" on wider screens), with the same small sticky
-   note behind it as the nav links while on the page (on desktop). Hovering turns the cog. */
+/* Settings: a hand-drawn cog (and "Settings" on wider screens). No sticky note behind it on
+   its page, unlike the nav links: the label just turns bold (on desktop). Hovering turns the cog. */
 .settings {
   position: relative;
   display: flex;
@@ -98,18 +98,6 @@
   min-height: 44px;
   color: var(--text);
   text-decoration: none;
-  isolation: isolate;
-}
-
-.settings::before {
-  content: '';
-  position: absolute;
-  inset: 4px 0;
-  z-index: -1;
-  background: var(--note);
-  box-shadow: 0 4px 8px -4px rgb(28 25 23 / 0.45);
-  transform: rotate(-2deg);
-  opacity: 0;
 }
 
 .cog {
@@ -200,10 +188,6 @@
 
   .settings.active {
     font-weight: 700;
-  }
-
-  .settings.active::before {
-    opacity: 1;
   }
 
   .settingsLabel {

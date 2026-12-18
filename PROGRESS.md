@@ -7,8 +7,8 @@ works. It's updated alongside every change. Setup instructions are in [README.md
 completion dates, steps that can change from one time to the next with a quick "Add step"
 button, a placeholder logo, and Stage 4a (one-off tasks and fixed schedules). **Stage 4b
 (shopping lists), reordering tabs by dragging, Stage 4c (planned shops) and Stage 5 (the
-calendar) are built and in review.** All 77 browser tests and 198 unit tests pass against the
-Supabase project, with migrations up to 0008. **The new look
+calendar) are built and in review.** All 78 browser tests and 198 unit tests pass against the
+Supabase project, with migrations up to 0009. **The new look
 from [DESIGN.md](DESIGN.md) is being put in, one step at a time (see "New design" below);
 steps 1 to 4 (colors, paper, task notes, the DONE stamp and its glide, tabs, top bar,
 sticker buttons, the shopping list) are done, and steps 2c (steps on task notes), 5
@@ -17,10 +17,10 @@ sticker buttons, the shopping list) are done, and steps 2c (steps on task notes)
 tick, and list items folding onto the receipt), 14 (the Settings page) and 15 (the
 Groceries dialogs) are in review, with fixes from re-reading DESIGN.md.** **Stage 6 (the
 installable app) and Stage 6b (working offline, both parts) are built and in review;** part 2
-needs migration 0008. **Stage 7a (creating an account, confirming it, and forgot password)
-7b (Continue with Google) and 7c (change password and delete account, in Settings) are
-built and in review;** they need the Supabase (and, for 7b, Google Cloud) setup in README
-step 4, and 7c needs migration 0009.
+needs migration 0008. **Stage 7 (accounts: 7a creating an account, confirming it and
+forgot password; 7b Continue with Google; 7c change password and delete account) is done and
+live,** with the privacy page; migration 0009 is run. **Settings and icon touches (below)
+are in review.**
 
 ## Database migrations
 
@@ -700,7 +700,7 @@ wording are new.
 No migration needed.
 - **Add to home screen:** the app has a manifest, so it can be installed and opens full
   screen from its own icon, without the browser's address bar. The icon is the logo's sticky
-  note on the dark square (`design/logo/taskmaster-icon.svg`), in the sizes phones and
+  note on a white square (it was a dark square until the touches after Stage 7) (`design/logo/taskmaster-icon.svg`), in the sizes phones and
   browsers ask for, including one Android can cut to its own shape and one for iPhones.
   `node scripts/make-icons.mjs` makes them again into `public/icons/` if the logo changes.
 - **Faster loading:** a service worker (from vite-plugin-pwa) saves the app's code, the
@@ -887,6 +887,19 @@ account says the database needs updating).
 - 8 new unit tests (`src/auth/account.test.ts`) and 2 new browser tests (saving the password
   and deleting are faked, so the test account stays as it is). New screenshots:
   `change-password`, `delete-account`; `settings` shows the new lines.
+
+### Settings and icon touches (after Stage 7)
+No migration needed.
+- **Privacy policy link** at the bottom of Settings (small and grey, as on the sign-in
+  page). New browser test.
+- **The Settings button isn't highlighted** on its own page any more: no sticky note behind
+  it (on desktop its label still turns bold). The nav links keep theirs.
+- **Install Taskmaster** sits on the same line as the "The app" heading, beside it.
+- **App icon:** the sticky note now fills the square, on white instead of the dark square
+  (the browser tab's `favicon.svg` and the home-screen icons from `scripts/make-icons.mjs`).
+  The Android icon keeps the note inside the middle 80%, as Android needs, so it has more
+  white around it. A phone that already installed the app may keep the old icon until it's
+  installed again.
 
 ## Upcoming stages
 

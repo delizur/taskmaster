@@ -4,6 +4,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { HandPicks } from '../components/HandPicks';
 import { TICK_PATH } from '../components/handDrawn';
 import { THEMES } from '../domain/themes';
+import { PRIVACY_PATH } from '../PrivacyPage';
 import { useBoughtClears, useMotion, useWeekStart } from '../hooks/useDeviceSettings';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useSyncStatus } from '../hooks/useSyncStatus';
@@ -104,12 +105,14 @@ export function SettingsPage({
       </Section>
 
       {install && (
-        <Section title="The app">
-          <div className={styles.stickerBlock}>
+        <Section
+          title="The app"
+          action={
             <button type="button" className={`button sticker ${styles.whiteSticker}`} onClick={install}>
               Install Taskmaster
             </button>
-          </div>
+          }
+        >
           <p className={`${styles.line} ${styles.hint} ${styles.stickerHint}`}>Adds Taskmaster to your home screen.</p>
         </Section>
       )}
@@ -143,6 +146,10 @@ export function SettingsPage({
         </div>
       </Section>
 
+      <a className={styles.privacy} href={PRIVACY_PATH}>
+        Privacy policy
+      </a>
+
       {dialog === 'password' && (
         <PasswordDialog
           hasPassword={hasPassword}
@@ -174,13 +181,24 @@ export function SettingsPage({
 }
 
 /** A section: its heading on the second of two lines, so there's always an empty line above. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A section of settings. An `action` (a sticker) sits on the heading's line, beside it. */
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   const id = useId();
+  const heading = (
+    <h2 id={id} className={styles.sectionTitle}>
+      {title}
+    </h2>
+  );
   return (
     <section className={styles.section} aria-labelledby={id}>
-      <h2 id={id} className={styles.sectionTitle}>
-        {title}
-      </h2>
+      {action ? (
+        <div className={styles.sectionHead}>
+          {heading}
+          <div className={styles.stickerBlock}>{action}</div>
+        </div>
+      ) : (
+        heading
+      )}
       {children}
     </section>
   );

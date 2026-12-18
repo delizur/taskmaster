@@ -21,6 +21,13 @@ test('the cog in the top bar opens Settings, where Sign out now is', async ({ pa
   await expect(page.getByRole('button', { name: 'Sky blue theme' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('the privacy policy opens from the bottom of Settings', async ({ page }) => {
+  await page.goto('/settings');
+  await page.getByRole('link', { name: 'Privacy policy' }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+});
+
 test('animations start out following the device, and the choice is kept', async ({ page, list }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/settings');
