@@ -1,0 +1,63 @@
+/* Centered on the top bar's bottom edge, half over the page (see Layout's header). The
+   tape stays put while its words change (Offline → Syncing), so it isn't stuck on again. */
+.slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -13px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tape {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background: #d6d3d1;
+  color: var(--text);
+  font: 700 10.5px/1.3 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  rotate: -2deg;
+  animation: stick-on 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+/* slapped on: from a little above, tilted further and larger */
+@keyframes stick-on {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+    rotate: -6deg;
+    scale: 1.08;
+  }
+}
+
+:global([data-motion='off']) .tape,
+:global([data-motion='off']) .spin {
+  animation: none;
+}
+
+.icon {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* while syncing, the arrow goes round */
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

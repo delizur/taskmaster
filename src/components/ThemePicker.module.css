@@ -68,6 +68,32 @@
   background: linear-gradient(315deg, transparent 4px, var(--note) 0);
   filter: drop-shadow(0 1px 1.5px rgb(28 25 23 / 0.4));
   rotate: -4deg;
+  /* stuck down along its top edge, so that's where it bends */
+  transform-origin: 50% 0;
+}
+
+/* Hover: the note's bottom lifts up off the page toward you, as if being picked up, then
+   drops back */
+@media (hover: hover) {
+  .menuButton:hover .tinyNote {
+    animation: note-lift 650ms ease-in-out;
+  }
+}
+
+@keyframes note-lift {
+  35% {
+    transform: perspective(40px) rotateX(14deg);
+    filter: drop-shadow(0.5px 3px 2.5px rgb(28 25 23 / 0.35));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  80% {
+    transform: perspective(40px) rotateX(-1.5deg);
+    filter: drop-shadow(0 1px 1px rgb(28 25 23 / 0.4));
+  }
+}
+
+:global([data-motion='off']) .menuButton:hover .tinyNote {
+  animation: none;
 }
 
 /* a white card under the button, aligned to its right edge, taped on */

@@ -1,0 +1,69 @@
+/* The privacy policy: the sign-in page's lined paper, with plain readable text on it. */
+
+.page {
+  min-height: 100dvh;
+  /* side padding as the app's, clear of the paper's margin line */
+  padding: 48px 16px 64px 32px;
+}
+
+.column {
+  max-width: 640px;
+  margin: 0 auto;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  text-decoration: none;
+}
+
+.logo {
+  rotate: -6deg;
+}
+
+.master {
+  color: var(--ink);
+}
+
+.title {
+  margin: 24px 0 0;
+  font-family: var(--font-hand);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.updated {
+  margin: 4px 0 20px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.column h2 {
+  margin: 32px 0 6px;
+  font-family: var(--font-hand);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.column p {
+  margin: 0 0 12px;
+}
+
+.column ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.column li + li {
+  margin-top: 6px;
+}

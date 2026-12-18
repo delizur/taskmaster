@@ -82,16 +82,20 @@ export interface Repository {
 /**
  * An error with a message that is safe and useful to show the user. `detail` is the technical
  * message behind it, shown small where something couldn't load. `outdated` means the database
- * is missing something the app needs: a migration hasn't been run.
+ * is missing something the app needs: a migration hasn't been run. `temporary` means the
+ * request didn't get a real answer (the server is having trouble, the database is busy, the
+ * sign-in needs renewing): the same request may well work later.
  */
 export class RepositoryError extends Error {
   override name = 'RepositoryError';
   readonly detail: string | undefined;
   readonly outdated: boolean;
+  readonly temporary: boolean;
 
-  constructor(message: string, detail?: string, outdated = false) {
+  constructor(message: string, detail?: string, outdated = false, temporary = false) {
     super(message);
     this.detail = detail;
     this.outdated = outdated;
+    this.temporary = temporary;
   }
 }

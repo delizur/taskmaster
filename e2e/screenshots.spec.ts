@@ -107,8 +107,19 @@ test('capture every screen', async ({ page, browser, category, list, seedTask, s
       });
 
     await page.goto(`/chores/${category.id}`);
-    await expect(page.getByRole('heading', { name: 'Vacuum' })).toBeVisible();
+    // the page opens from the copy on the device, then loads afresh: wait for the latest
+    await expect(page.getByRole('region', { name: /Completed/ })).toContainText('Water plants');
     await shot('chores');
+
+    // offline: the tape on the top bar, and the chores from the copy on the device
+    await page.context().setOffline(true);
+    await page.getByRole('link', { name: 'Home' }).click();
+    await expect(page.getByRole('status').getByText('Offline')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vacuum' })).toBeVisible();
+    await shot('offline', false);
+    await page.context().setOffline(false);
+    await page.goto(`/chores/${category.id}`);
+    await expect(page.getByRole('heading', { name: 'Vacuum' })).toBeVisible();
 
     // another theme: the picker (a card on desktop, dots on phones), then the page in green
     if (label === 'desktop') {
@@ -162,9 +173,11 @@ test('capture every screen', async ({ page, browser, category, list, seedTask, s
     await expect(page.getByRole('dialog', { name: 'Delete “Vacuum”?' })).toBeVisible();
     await shot('delete-task', false);
     await page.getByRole('dialog', { name: 'Delete “Vacuum”?' }).getByRole('button', { name: 'Cancel' }).click();
-    // saving that fails
+    // saving that the database refuses (if it can't be reached, the change is kept to send later)
     const failSave = (route: import('@playwright/test').Route) =>
-      route.request().method() === 'PATCH' ? route.abort() : route.fallback();
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ status: 400, json: { code: '23514', message: 'violates check constraint' } })
+        : route.fallback();
     await page.route('**/rest/v1/tasks**', failSave);
     await edit.getByRole('button', { name: 'Save' }).click();
     await expect(edit.getByRole('alert')).toContainText('Couldn’t save');
@@ -223,7 +236,9 @@ test('capture every screen', async ({ page, browser, category, list, seedTask, s
     await undone;
 
     // a save that fails
-    await page.route('**/rpc/complete_task', (route) => route.abort());
+    await page.route('**/rpc/complete_task', (route) =>
+      route.fulfill({ status: 400, json: { code: 'P0001', message: 'That task no longer exists.' } }),
+    );
     await page.getByRole('button', { name: 'Mark “Vacuum” done' }).click();
     await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('Couldn’t save');
     await shot('toast-error', false);
@@ -270,7 +285,26 @@ test('capture every screen', async ({ page, browser, category, list, seedTask, s
     await shot('calendar-day-missed');
     await page.goto('/settings');
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    // as where the browser offers installing (faked: Chrome only offers it for a real install)
+    await page.evaluate(() => {
+      const offer = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: async () => {},
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      });
+      window.dispatchEvent(offer);
+    });
+    await expect(page.getByRole('button', { name: 'Install Taskmaster' })).toBeVisible();
     await shot('settings');
+
+    // the account dialogs
+    await page.getByRole('button', { name: 'change password' }).click();
+    await expect(page.getByRole('dialog', { name: 'Change password' })).toBeVisible();
+    await shot('change-password', false);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'delete account…' }).click();
+    await page.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await shot('delete-account', false);
+    await page.getByRole('button', { name: 'Cancel' }).click();
 
     // the sign-in page, in a context that isn't signed in
     const signedOut = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport });
@@ -283,6 +317,74 @@ test('capture every screen', async ({ page, browser, category, list, seedTask, s
     await login.getByRole('button', { name: 'Sign in' }).click();
     await expect(login.getByRole('alert')).toBeVisible();
     await login.screenshot({ path: `e2e/screenshots/${label}-sign-in-error.png`, animations: 'disabled' });
+
+    // the privacy policy
+    await login.goto('/privacy');
+    await expect(login.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+    await login.screenshot({ path: `e2e/screenshots/${label}-privacy.png`, fullPage: true, animations: 'disabled' });
+
+    // back from Google's page without signing in
+    await login.goto('/signed-in#error=access_denied&error_description=Cancelled');
+    await expect(login.getByRole('alert')).toContainText('Couldn’t sign in with Google');
+    await login.screenshot({ path: `e2e/screenshots/${label}-sign-in-google-failed.png`, animations: 'disabled' });
+    await login.goto('/');
+
+    // creating an account and the email links, with Supabase's email endpoints faked
+    const loginShot = (name: string) =>
+      login.screenshot({ path: `e2e/screenshots/${label}-${name}.png`, animations: 'disabled' });
+    const user = (identities: unknown[]) => ({
+      id: '00000000-0000-4000-8000-000000000001',
+      aud: 'authenticated',
+      role: 'authenticated',
+      email: 'sam@example.com',
+      identities,
+    });
+    await login.route('**/auth/v1/token**', (route) =>
+      route.fulfill({
+        status: 400,
+        json: { code: 400, error_code: 'email_not_confirmed', msg: 'Email not confirmed' },
+      }),
+    );
+    await login.route('**/auth/v1/{resend,recover}**', (route) => route.fulfill({ json: {} }));
+    await login.getByLabel('Email').fill('sam@example.com');
+    await login.getByLabel('Password').fill('long enough');
+    await login.getByRole('button', { name: 'Sign in' }).click();
+    await expect(login.getByRole('alert')).toContainText('Confirm your email first');
+    await loginShot('sign-in-unconfirmed');
+
+    await login.getByRole('button', { name: 'Create an account' }).click();
+    await expect(login.getByRole('heading', { name: 'Create account' })).toBeVisible();
+    await loginShot('create-account');
+    await login.route('**/auth/v1/signup**', (route) => route.fulfill({ json: user([]) }));
+    await login.getByLabel('Password').fill('long enough');
+    await login.getByRole('button', { name: 'Create account' }).click();
+    await expect(login.getByRole('alert')).toBeVisible();
+    await loginShot('create-account-taken');
+    await login.unroute('**/auth/v1/signup**');
+    await login.route('**/auth/v1/signup**', (route) => route.fulfill({ json: user([{ id: 'i1' }]) }));
+    await login.getByRole('button', { name: 'Create account' }).click();
+    await expect(login.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await loginShot('check-email');
+
+    await login.getByRole('button', { name: 'Back to sign in' }).click();
+    await login.getByRole('button', { name: 'Forgot password?' }).click();
+    await loginShot('forgot-password');
+    await login.getByRole('button', { name: 'Send link' }).click();
+    await expect(login.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await loginShot('check-email-reset');
+
+    await login.goto('/new-password#error=access_denied&error_code=otp_expired&error_description=Expired');
+    await expect(login.getByRole('heading', { name: 'That link has run out' })).toBeVisible();
+    await loginShot('link-expired');
+
+    // a new-password link, signed in by a made-up session
+    await login.route('**/auth/v1/user**', (route) => route.fulfill({ json: user([{ id: 'i1' }]) }));
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    await login.goto(
+      `/new-password#access_token=made-up&refresh_token=made-up&expires_in=3600&expires_at=${expiresAt}&token_type=bearer&type=recovery`,
+    );
+    await expect(login.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+    await loginShot('new-password');
     await signedOut.close();
   }
 });

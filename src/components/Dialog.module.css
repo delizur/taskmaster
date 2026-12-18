@@ -237,6 +237,16 @@
   background: #fb8a8a;
 }
 
+/* not ready yet (e.g. Delete account until DELETE is typed): faded, and pressing does nothing */
+.warning .actions :global(.button.sticker[aria-disabled='true']) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.warning .actions :global(.button.sticker[aria-disabled='true']:hover) {
+  background: #f87171;
+}
+
 /* Form: a lined notepad page --------------------------------------------------------------
    Everything sits on the page's lines, 30px apart: each block is a whole number of lines,
    with text near the bottom of its line. The button row is pinned below, off the grid. */

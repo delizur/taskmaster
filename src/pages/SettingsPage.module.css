@@ -186,6 +186,36 @@
   background: color-mix(in srgb, var(--note) 25%, white);
 }
 
+/* A handwritten link in the theme's ink, e.g. "change password". Its tap area is 44px tall,
+   centred on the line. */
+.handLink {
+  min-height: 44px;
+  margin-block: -6px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.handLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.danger {
+  color: var(--danger);
+}
+
+/* Sign out, then "delete account…" beside it */
+.accountActions {
+  gap: 24px;
+}
+
 /* Wider screens: a 760px column, labels in a 200px column on the left and their controls on
    the right; the notes in one row of six. */
 @media (min-width: 721px) {
@@ -214,7 +244,8 @@
     margin-bottom: 6px;
   }
 
-  .stickerBlock {
+  .stickerBlock,
+  .stickerHint {
     margin-left: 216px;
   }
 }

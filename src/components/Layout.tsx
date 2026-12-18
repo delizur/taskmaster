@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router';
 import { COG_PATH } from './handDrawn';
 import styles from './Layout.module.css';
 import { Wordmark } from './Logo';
+import { OfflineTape } from './OfflineTape';
 import { ThemeDots, ThemeMenu } from './ThemePicker';
 
 const NAV_ITEMS = [
@@ -17,7 +18,8 @@ const NAV_ITEMS = [
 
 /**
  * App frame: a top bar, plus a bottom tab bar for navigation on phones. Settings is on the
- * right of the top bar: a cog on phones, the cog and "Settings" on wider screens.
+ * right of the top bar: a cog on phones, the cog and "Settings" on wider screens. While
+ * offline, a strip of tape on the top bar says so.
  */
 export function Layout() {
   return (
@@ -54,6 +56,7 @@ export function Layout() {
             <span className={styles.settingsLabel}>Settings</span>
           </NavLink>
         </div>
+        <OfflineTape />
       </header>
       <main className={styles.main}>
         <Outlet />

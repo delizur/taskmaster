@@ -54,13 +54,39 @@ interface CompletionRow {
   created_at: string;
 }
 
+/** A completion with what it replaced, as kept on the device so it can be undone offline. */
+interface CompletionHistoryRow extends CompletionRow {
+  previous_cycle_start: string | null;
+  previous_subtasks: unknown;
+}
+
 const CATEGORY_COLUMNS = 'id, name, position, kind';
 const LIST_ITEM_COLUMNS =
   'id, category_id, name, note, needed, added_at, bought_at, last_bought_on, usual_gap_days, learned_gap_days, snoozed_until';
 const COMPLETION_COLUMNS = 'id, task_id, completed_on, due_on, created_at';
 const TASK_COLUMNS =
   'id, category_id, name, notes, interval_every, interval_unit, schedule, anchor_date, cycle_start, due_date, subtasks, finished';
-const SYNCED_TABLES: readonly TableName[] = ['categories', 'tasks', 'completions', 'list_items'];
+export const SYNCED_TABLES: readonly TableName[] = ['categories', 'tasks', 'completions', 'list_items'];
+/** Supabase returns at most 1000 rows per request, so whole tables are fetched in pages. */
+const PAGE_SIZE = 1000;
+
+/** A completion as kept on the device: when exactly it was ticked off, and what it replaced. */
+export interface CompletionRecord extends Completion {
+  /** When it was recorded in the app (ISO timestamp). */
+  recordedAt: string;
+  /** The task's cycle start and steps before it was completed, put back by undoing it. */
+  previousCycleStart: DateString | null;
+  /** Null for completions from before these were kept: those can't be undone. */
+  previousSubtasks: Subtask[] | null;
+}
+
+/** Each table's rows, as kept on the device (see CachedRepository). */
+export interface Tables {
+  categories: Category[];
+  tasks: Task[];
+  completions: CompletionRecord[];
+  list_items: ListItem[];
+}
 
 function toCategory(row: CategoryRow): Category {
   return { id: row.id, name: row.name, position: row.position, kind: row.kind };
@@ -170,7 +196,20 @@ function toTaskRow(changes: TaskChanges): Partial<TaskRow> {
   return row;
 }
 
-function toRepositoryError(error: PostgrestError, action: string): RepositoryError {
+/**
+ * Errors that don't come from the request itself, so it may well work later: no answer from
+ * Postgres at all (no code: the request didn't get through, or the server or the gateway in
+ * front of it failed or timed out), PostgREST can't reach the database (PGRST000-003), the
+ * sign-in needs renewing (PGRST301, PGRST303), or Postgres is out of connections or
+ * resources, shutting down, timed out or in a conflict (classes 08, 53, 57, 40).
+ */
+function isTemporary(code: string | undefined): boolean {
+  if (!code) return true;
+  if (['PGRST000', 'PGRST001', 'PGRST002', 'PGRST003', 'PGRST301', 'PGRST303'].includes(code)) return true;
+  return /^(08|53|57|40)/.test(code);
+}
+
+export function toRepositoryError(error: PostgrestError, action: string): RepositoryError {
   // 23505 = unique_violation: a category name, or an item name within a list
   if (error.code === '23505') {
     return new RepositoryError(
@@ -181,6 +220,8 @@ function toRepositoryError(error: PostgrestError, action: string): RepositoryErr
   }
   // P0001 = raised by our database functions, with a message meant for the user
   if (error.code === 'P0001') return new RepositoryError(error.message);
+  // 23503 = foreign_key_violation: what it goes in (a task's category) was deleted elsewhere
+  if (error.code === '23503') return new RepositoryError('That category no longer exists.');
   // A function (PGRST202), column (42703, PGRST204) or table (PGRST205, 42P01) the app
   // expects doesn't exist: a migration hasn't been run on this Supabase project.
   const detail = error.code ? `${error.code}: ${error.message}` : error.message;
@@ -192,7 +233,10 @@ function toRepositoryError(error: PostgrestError, action: string): RepositoryErr
     );
   }
   console.error(`Supabase error while trying to ${action}:`, error);
-  return new RepositoryError(`Couldn't ${action}. Check your connection and try again.`, detail);
+  if (isTemporary(error.code)) {
+    return new RepositoryError(`Couldn't ${action}. Check your connection and try again.`, detail, false, true);
+  }
+  return new RepositoryError(`Couldn't ${action}. Try again.`, detail);
 }
 
 /**
@@ -220,10 +264,11 @@ export class SupabaseRepository implements Repository {
     return (data as CategoryRow[]).map(toCategory);
   }
 
-  async createCategory(name: string, position: number, kind: CategoryKind): Promise<Category> {
+  /** `id`: given on the device, for one made offline (see CachedRepository). */
+  async createCategory(name: string, position: number, kind: CategoryKind, id?: string): Promise<Category> {
     const { data, error } = await this.client
       .from('categories')
-      .insert({ name, position, kind })
+      .insert({ ...(id ? { id } : {}), name, position, kind })
       .select(CATEGORY_COLUMNS)
       .single();
     if (error) throw toRepositoryError(error, 'add the category');
@@ -270,10 +315,11 @@ export class SupabaseRepository implements Repository {
     return (data as TaskRow[]).map(toTask);
   }
 
-  async createTask(task: NewTask): Promise<Task> {
+  /** `id`: given on the device, for one made offline (see CachedRepository). */
+  async createTask(task: NewTask, id?: string): Promise<Task> {
     const { data, error } = await this.client
       .from('tasks')
-      .insert({ category_id: task.categoryId, ...toTaskRow(task) })
+      .insert({ ...(id ? { id } : {}), category_id: task.categoryId, ...toTaskRow(task) })
       .select(TASK_COLUMNS)
       .single();
     if (error) throw toRepositoryError(error, 'add the task');
@@ -294,7 +340,13 @@ export class SupabaseRepository implements Repository {
     this.emit('completions');
   }
 
-  async completeTask(taskId: string, completedOn: DateString, next: TaskSchedule): Promise<string> {
+  /** `completionId`: given on the device, so it can be undone before it's sent (see CachedRepository). */
+  async completeTask(
+    taskId: string,
+    completedOn: DateString,
+    next: TaskSchedule,
+    completionId?: string,
+  ): Promise<string> {
     const { data, error } = await this.client.rpc('complete_task', {
       p_task_id: taskId,
       p_completed_on: completedOn,
@@ -302,6 +354,7 @@ export class SupabaseRepository implements Repository {
       p_due_date: next.dueDate,
       p_subtasks: next.subtasks,
       p_finished: next.finished,
+      ...(completionId ? { p_completion_id: completionId } : {}),
     });
     if (error) throw toRepositoryError(error, 'complete the task');
     this.emit('tasks');
@@ -339,11 +392,7 @@ export class SupabaseRepository implements Repository {
     return (data as CompletionRow[]).map(toCompletion);
   }
 
-  async setCompletionDate(
-    completionId: string,
-    completedOn: DateString,
-    next: OptionalCycle,
-  ): Promise<void> {
+  async setCompletionDate(completionId: string, completedOn: DateString, next: OptionalCycle): Promise<void> {
     const { error } = await this.client.rpc('set_completion_date', {
       p_completion_id: completionId,
       p_completed_on: completedOn,
@@ -365,8 +414,13 @@ export class SupabaseRepository implements Repository {
     return (data as ListItemRow[]).map(toListItem);
   }
 
-  async addListItem(categoryId: string, name: string): Promise<void> {
-    const { error } = await this.client.rpc('add_list_item', { p_category_id: categoryId, p_name: name });
+  /** `itemId`: given on the device, for one added offline (see CachedRepository). */
+  async addListItem(categoryId: string, name: string, itemId?: string): Promise<void> {
+    const { error } = await this.client.rpc('add_list_item', {
+      p_category_id: categoryId,
+      p_name: name,
+      ...(itemId ? { p_item_id: itemId } : {}),
+    });
     if (error) throw toRepositoryError(error, 'add the item');
     this.emit('list_items');
   }
@@ -395,6 +449,68 @@ export class SupabaseRepository implements Repository {
     this.emit('list_items');
   }
 
+  // Whole tables, for the copy kept on the device ------------------------------
+
+  /** Every row of a table, in the order the app lists them. */
+  async fetchTable<T extends TableName>(table: T): Promise<Tables[T]> {
+    switch (table) {
+      case 'categories': {
+        const rows = await this.fetchPages<CategoryRow>('load your categories', (from, to) =>
+          this.client
+            .from('categories')
+            .select(CATEGORY_COLUMNS)
+            .order('position')
+            .order('created_at')
+            .order('id')
+            .range(from, to),
+        );
+        return rows.map(toCategory) as Tables[T];
+      }
+      case 'tasks': {
+        const rows = await this.fetchPages<TaskRow>('load your tasks', (from, to) =>
+          this.client.from('tasks').select(TASK_COLUMNS).order('due_date').order('name').order('id').range(from, to),
+        );
+        return rows.map(toTask) as Tables[T];
+      }
+      case 'completions': {
+        const rows = await this.fetchPages<CompletionHistoryRow>('load completed tasks', (from, to) =>
+          this.client
+            .from('completions')
+            .select(`${COMPLETION_COLUMNS}, previous_cycle_start, previous_subtasks`)
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(from, to),
+        );
+        return rows.map((row) => ({
+          ...toCompletion(row),
+          recordedAt: row.created_at,
+          previousCycleStart: row.previous_cycle_start,
+          previousSubtasks: row.previous_subtasks === null ? null : toSubtasks(row.previous_subtasks),
+        })) as Tables[T];
+      }
+      default: {
+        const rows = await this.fetchPages<ListItemRow>('load your list', (from, to) =>
+          this.client.from('list_items').select(LIST_ITEM_COLUMNS).order('id').range(from, to),
+        );
+        return rows.map(toListItem) as Tables[T];
+      }
+    }
+  }
+
+  private async fetchPages<Row>(
+    action: string,
+    page: (from: number, to: number) => PromiseLike<{ data: unknown; error: PostgrestError | null }>,
+  ): Promise<Row[]> {
+    const rows: Row[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await page(from, from + PAGE_SIZE - 1);
+      if (error) throw toRepositoryError(error, action);
+      const batch = data as Row[];
+      rows.push(...batch);
+      if (batch.length < PAGE_SIZE) return rows;
+    }
+  }
+
   // Live updates ---------------------------------------------------------------
 
   onChange(listener: ChangeListener): () => void {
@@ -414,9 +530,7 @@ export class SupabaseRepository implements Repository {
   private startSync(): void {
     let channel = this.client.channel('taskmaster-sync');
     for (const table of SYNCED_TABLES) {
-      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () =>
-        this.emit(table),
-      );
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => this.emit(table));
     }
     this.channel = channel.subscribe();
     document.addEventListener('visibilitychange', this.handleVisibilityChange);

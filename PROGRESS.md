@@ -7,16 +7,20 @@ works. It's updated alongside every change. Setup instructions are in [README.md
 completion dates, steps that can change from one time to the next with a quick "Add step"
 button, a placeholder logo, and Stage 4a (one-off tasks and fixed schedules). **Stage 4b
 (shopping lists), reordering tabs by dragging, Stage 4c (planned shops) and Stage 5 (the
-calendar) are built and in review.** All 54 browser tests and 137 unit tests pass against the
-Supabase project, with migrations up to 0007 (4c and 5 need no new migration). **The new look
+calendar) are built and in review.** All 77 browser tests and 198 unit tests pass against the
+Supabase project, with migrations up to 0008. **The new look
 from [DESIGN.md](DESIGN.md) is being put in, one step at a time (see "New design" below);
 steps 1 to 4 (colors, paper, task notes, the DONE stamp and its glide, tabs, top bar,
 sticker buttons, the shopping list) are done, and steps 2c (steps on task notes), 5
 (toasts), 6 (dialogs), 7 (the theme picker), 8 (the calendar), 9 (empty states), 10
 (loading and error states), 11 (the sign-in page), 12 (the desktop layout), 13 (the new
 tick, and list items folding onto the receipt), 14 (the Settings page) and 15 (the
-Groceries dialogs) are in review, with fixes from re-reading DESIGN.md.** After that comes Stage 6, the
-installable app.
+Groceries dialogs) are in review, with fixes from re-reading DESIGN.md.** **Stage 6 (the
+installable app) and Stage 6b (working offline, both parts) are built and in review;** part 2
+needs migration 0008. **Stage 7a (creating an account, confirming it, and forgot password)
+7b (Continue with Google) and 7c (change password and delete account, in Settings) are
+built and in review;** they need the Supabase (and, for 7b, Google Cloud) setup in README
+step 4, and 7c needs migration 0009.
 
 ## Database migrations
 
@@ -32,6 +36,8 @@ only that one.
 | [0005_one_offs_and_fixed_schedules.sql](supabase/migrations/0005_one_offs_and_fixed_schedules.sql) | Stage 4a | One-off tasks (no repeat, optional due date) and repeating tasks on fixed dates |
 | [0006_shopping_lists.sql](supabase/migrations/0006_shopping_lists.sql)       | Stage 4b | Shopping list tabs, their items and purchase history. Existing tabs stay chores tabs; new accounts get Groceries as a list |
 | [0007_reorder_categories.sql](supabase/migrations/0007_reorder_categories.sql) | After Stage 4b | Saving a new tab order in one go |
+| [0008_offline_ids.sql](supabase/migrations/0008_offline_ids.sql)             | Stage 6b | Completions and list items made offline keep the id they were given on the device |
+| [0009_delete_account.sql](supabase/migrations/0009_delete_account.sql)       | Stage 7c | `delete_my_account()`: deletes the signed-in account, and with it everything of theirs |
 
 If you see "The database needs updating" in the app, a migration hasn't been run yet.
 
@@ -690,14 +696,207 @@ wording are new.
   on hover with a mouse, not left underlined after a tap. The pencilled line under it wraps
   onto the page's lines when it's long.
 
+### Stage 6: installable app
+No migration needed.
+- **Add to home screen:** the app has a manifest, so it can be installed and opens full
+  screen from its own icon, without the browser's address bar. The icon is the logo's sticky
+  note on the dark square (`design/logo/taskmaster-icon.svg`), in the sizes phones and
+  browsers ask for, including one Android can cut to its own shape and one for iPhones.
+  `node scripts/make-icons.mjs` makes them again into `public/icons/` if the logo changes.
+- **Faster loading:** a service worker (from vite-plugin-pwa) saves the app's code, the
+  fonts' Latin letters and the icons on the device, so after the first visit the app opens
+  without downloading them again. Fonts for other alphabets load only if a name uses them,
+  and are kept after that. Chores still come live from Supabase; the service worker leaves
+  those requests alone.
+- **Opening without a connection:** the app opens, and says at once that the chores didn't
+  load ("Your tasks didn't load."). It loads them by itself when the connection is back.
+  Before, Supabase retried for 7 seconds first, showing the loading notes meanwhile; now
+  requests fail straight away while the device is offline.
+- **Updates:** a new version is saved in the background and used the next time the app is
+  opened. No message asks you to reload.
+- **Install Taskmaster in Settings:** a white sticker in a new "The app" section, with the
+  hint "Adds Taskmaster to your home screen." It shows only where the browser offers
+  installing (Chrome and Edge, on Android and desktop) and goes once it's used or the app is
+  installed. Safari never offers it, so on an iPhone use Share → **Add to Home Screen**.
+- Only builds have the service worker (`npm run build`, then `npm run preview`); `npm run dev`
+  doesn't. The browser tests build the app and serve it on port 4180 for the new tests.
+- 3 new browser tests.
+
+### Stage 6b, part 1: reading offline
+No migration needed. The offline sign is option A from the mockup ("Offline sign" boards on
+the design canvas).
+- **A copy on the device:** the app keeps your categories, tasks, completions and list items
+  in the browser's storage (IndexedDB), one copy per person, and every page reads from it.
+  So pages open straight away, and everything can be looked at without a connection: Home,
+  Chores, the calendar and shopping lists.
+- **Keeping it up to date:** a table is loaded again from Supabase whenever it changes, on
+  this device or another (as before, through Realtime), when the app comes back into view,
+  and when the device is back online. A change made here is done once its tables have been
+  loaded again, so it shows as soon as it's done. Tables are loaded in pages of 1000 rows,
+  since Supabase sends at most 1000 at a time.
+- **Opening the app:** it shows the copy saved last time straight away, then loads afresh,
+  so something changed on another device can show the old way for a moment first.
+- **The OFFLINE tape:** while the device has no connection, a strip of grey tape saying
+  "OFFLINE" (with a crossed-out cloud) is stuck across the bottom edge of the top bar, on
+  every page. It comes off when the connection is back.
+- **Staying signed in offline:** a sign-in has to be renewed with Supabase every hour, which
+  needs a connection. Opened offline after that, the app now carries on as the last person
+  signed in on this device, and the sign-in is renewed when the connection is back. (Before,
+  it would have shown the sign-in page.)
+- **Signing out** deletes the copy from the device.
+- **Not yet:** changes still need a connection. Offline, they fail with the usual "Couldn't
+  save" message. That's part 2.
+- 10 new unit tests and 2 new browser tests; the installable app's offline test now checks
+  that your chores show offline, also after the sign-in has run out.
+
+### Stage 6b, part 2: changing things offline
+**Migration:** run [0008_offline_ids.sql](supabase/migrations/0008_offline_ids.sql). Until it's
+run, the app works online as before, but changes made offline wait (the tape says "N to
+sync") and the database-needs-updating message shows.
+- **Everything can be changed offline:** ticking tasks off (and Undo), editing, adding and
+  deleting tasks and tabs, reordering tabs, changing the day something was done, and the
+  shopping lists. A change shows straight away, on every page, the way it will once saved.
+- **Saved when back online:** changes made offline are kept on the device, also if the app
+  is closed, and sent in the order they were made as soon as there's a connection, whichever
+  page is open (Settings too). The tape
+  on the top bar says "OFFLINE · 2 TO SYNC" while they wait and "SYNCING" (with a turning
+  arrow) while they're sent, then comes off.
+- **Online, nothing changes:** with a connection and nothing waiting, changes go straight to
+  the database as before, and its messages show as before. If the connection drops in the
+  middle of a change, it's kept and sent later instead of failing.
+- **The database having trouble counts as offline:** if it doesn't give a real answer (Supabase
+  is down or the project is paused, a request times out, the database is busy, the sign-in
+  needs renewing), the change is kept the same way, with the tape saying "N TO SYNC". While
+  online, it's tried again after 5 seconds, then 15, 30, 60, 120, and every 5 minutes after
+  that. Only a refusal of the change itself is reported.
+- **Messages:** "Couldn't … Check your connection and try again." now only shows where that's
+  what's wrong (loading). A change the database refuses for another reason says "Couldn't
+  save the task. Try again." A task added to a category deleted elsewhere says "That category
+  no longer exists." (checked on the device too). Editing or deleting something already
+  deleted elsewhere isn't refused at all: the database just has nothing to change.
+- **Checked on the device first:** a change the database would refuse (a tab name already
+  used, an item already on the list) is refused offline too, with the same message.
+- **When a change can't be saved:** if something changed elsewhere meanwhile (say, a task
+  ticked off offline was deleted on another device), that change is dropped when it's sent,
+  and a "Couldn't save" message says "A change made offline wasn't saved." with the reason.
+  The rest are still sent.
+- **New things get their id on the device**, so they can be changed (or undone) offline
+  before they're saved. Migration 0008 lets the database take those ids.
+- **Signing out** with changes not saved yet asks first ("Sign out without saving?"), since
+  signing out deletes them from the device.
+- **Close to, not exactly, the database:** offline, a list item put back with Undo doesn't
+  get its previous "last bought" date back until it's sent; how often an item is usually
+  bought is worked out again once purchases are sent.
+- 35 new unit tests (each kind of change, sending them, trying again, and which database
+  errors are temporary, in `SupabaseRepository.test.ts`) and 6 new browser tests.
+- The screenshots of a failed save (`edit-task-save-failed`, `toast-error`) now fake the
+  database refusing the save (a broken rule; "That task no longer exists."), since a dropped
+  connection or a server error now keeps the change to send later.
+
+### Top bar hovers (after Stage 6)
+- Hovering over Settings in the top bar turns the cog by one tooth (and back when the pointer
+  leaves) instead of showing a light note behind it. The note behind it while you're on
+  Settings (desktop) is unchanged.
+- Hovering over Theme (desktop) lifts the bottom of its little sticky note up off the page
+  toward you, as if it's being picked up, then lets it drop back.
+- Both only with a mouse, and not with animations off.
+
+### Stage 7a: creating an account and resetting a password
+Approved on the "Stage 7a — Accounts" boards. **No migration**, but Supabase needs setting up
+(README step 4): sign-ups on, Confirm email on, minimum password length 8, the Site URL and
+Redirect URLs, and your own email service (SMTP) for anyone outside your Supabase team.
+- **Create an account:** "New here? **Create an account**" under the sign-in note switches the
+  note to Create account (email, password, "At least 8 characters."). Then "Check your
+  email": the link in it opens the app signed in (`/welcome`). Until then, signing in says
+  "Confirm your email first…" with **Send it again**.
+- **An email that already has an account** says so on the email line, with **Sign in
+  instead**. (Supabase doesn't say it outright, so as not to give away who has an account;
+  the app reads it from the answer, and the person asked to show it.)
+- **Forgot password?** on the sign-in note asks for the email and sends a link. The "Check
+  your email" note doesn't say whether there's an account. The link opens **Choose a new
+  password** (`/new-password`); saving it opens the app.
+- **A link that has run out** (or was used already) opens "That link has run out", with an
+  email field and **Send new link**, which sends the same kind of email again.
+- **Check your email** has "Nothing yet? Check spam, or **send it again**".
+- The email typed on one note carries over to the next. Moving to another note puts focus on
+  its heading. "Back to sign in" (or "Have an account? Sign in") sits under the note.
+- The sign-in service's messages are put in plain words (wrong password, too many tries,
+  can't reach Taskmaster, and so on); see `src/auth/authErrors.ts`.
+- The sign-in page now uses Supabase's error code for a wrong password (the message still
+  works for older servers).
+- Also: `useSyncStatus` reads the sync status with `useSyncExternalStore` (it set state in
+  an effect, which the linter warned about).
+- 7 new unit tests (`src/auth/auth.test.ts`) and 6 new browser tests (`e2e/accounts.spec.ts`;
+  Supabase's email endpoints are faked, so no accounts are made and no emails are sent).
+  New screenshots: `sign-in-unconfirmed`, `create-account`, `create-account-taken`,
+  `check-email`, `forgot-password`, `check-email-reset`, `link-expired`, `new-password`.
+
+### Stage 7b: Continue with Google
+Approved as option A on the "Stage 7b — Continue with Google" boards. **No migration**; needs
+a Google OAuth client and Supabase's Google provider turned on (README step 4).
+- **Continue with Google** at the top of the sign-in and create-account notes: a white
+  sticker (as the others, with the hard shadow and a slight tilt) with Google's "G" and the
+  words in Inter, not handwriting, as Google's sign-in guidelines ask. Under it, a pencil
+  line with a handwritten "or", then the email form.
+- It goes to Google's page, which comes back to `/signed-in`. A new Google user gets a new
+  account (with Groceries, Laundry and Cleaning); one whose address already has an email
+  account is joined to it by Supabase, so the chores are the same.
+- **Cancelled or failed** on Google's page: back on the sign-in note, with "Couldn't sign in
+  with Google. Try again, or use your email below." under the sticker.
+- **Offline:** pressing it says "You're offline. Connect to the internet to sign in with
+  Google." instead of opening a page that can't load.
+- 1 new unit test and 3 new browser tests (the step to Google is stopped before Google, so
+  no real Google sign-in is needed). New screenshot: `sign-in-google-failed`; `sign-in` and
+  `create-account` now show the sticker.
+
+### Privacy policy (for Google's sign-in setup)
+- A **Privacy** page at `/privacy`, open to anyone, signed in or not (and offline, from the
+  installed app). It's on the sign-in page's lined paper, in plain words: what Taskmaster
+  keeps (account, what Google passes on, what you put in), what for (only running the app:
+  no ads, selling, tracking or emails you didn't ask for), who handles it (Supabase,
+  Cloudflare, Google), who can see it, the copy on the device, deleting your data, changes.
+  It names "Taskmaster" and gives no contact email.
+- A small **Privacy** link at the bottom of the sign-in page.
+- Its link goes in Google Auth Platform → Branding → **Privacy policy link**, to publish the
+  Google app (no logo needed).
+- It says Delete account is in Settings, which Stage 7c added.
+- 1 new browser test. New screenshot: `privacy`.
+
+### Stage 7c: change password and delete account
+Approved on the "Stage 7c — Settings" boards. **Migration:** run
+[0009_delete_account.sql](supabase/migrations/0009_delete_account.sql) (until then, Delete
+account says the database needs updating).
+- **Settings → Account** now has **Password: change password** (handwritten, in the theme's
+  ink), and **delete account…** (handwritten, red) beside the Sign out sticker.
+- **Change password** (a Small dialog, the sticky note): Current password and New password
+  ("At least 8 characters."). The current one is checked first, so a phone left unlocked
+  isn't enough: a wrong one says "That's not your current password." on its line. Saving
+  closes it with the message "Password changed."
+- **Set a password:** an account made with Google has no password. Its Settings say **set a
+  password**, with the hint "You sign in with Google. A password lets you use your email
+  too."; the dialog asks only for the new one ("Password set."). The app notes on the account
+  that it has one (Supabase doesn't record that by itself).
+- **Delete account** (a Warning dialog, the "CAN'T BE UNDONE" card): "Delete your account?
+  Everything in it goes too: every tab, chore and shopping list, and their history, on every
+  device. You'll be signed out." The red **Delete account** sticker stays faded, and does
+  nothing, until **DELETE** is typed (any letter case). Then the account and everything in
+  it is deleted from the database, the copy on the device is cleared, and the sign-in page
+  shows.
+- Both need a connection, and say so offline ("You're offline. Connect to the internet
+  to…").
+- 8 new unit tests (`src/auth/account.test.ts`) and 2 new browser tests (saving the password
+  and deleting are faked, so the test account stays as it is). New screenshots:
+  `change-password`, `delete-account`; `settings` shows the new lines.
+
 ## Upcoming stages
 
 | Stage | What                                                                                                        |
 | ----- | ----------------------------------------------------------------------------------------------------------- |
 | 4     | **Chore types,** in three parts reviewed one at a time (details below): **4a** one-off tasks and fixed schedules (done), **4b** shopping lists (built), **4c** planned shops (built) |
 | 5     | **Calendar** (built): month, week and day views of what's due, done, coming up (estimated where it depends on when it's done) and missed |
-| 6     | **Installable app (PWA):** add to your phone's home screen, home-screen icon (from the new logo), faster loading |
-| 7     | **Accounts:** public sign-up with email and password or Google, plus password reset |
+| 6     | **Installable app (PWA)** (built): add to your phone's home screen, home-screen icon (from the new logo), faster loading |
+| 6b    | **Working offline:** a copy of your data on the device. **Part 1** reading offline, with the OFFLINE tape (built); **part 2** making changes offline, saved when the connection is back (built) |
+| 7     | **Accounts**, in three parts: **7a** creating an account (with email confirmation) and forgot password (built); **7b** Continue with Google (built); **7c** change password and delete account (typing DELETE to confirm) in Settings (built) |
 | 8     | **Households (later):** shared household chores alongside personal ones |
 
 Decided for the calendar (Stage 5): a completion appears on the day it was done, and its date
@@ -1144,6 +1343,107 @@ window as well as a full-width one.
 5. Complete a task from Home. It moves under **Completed**. Un-complete it, and it moves back.
 6. Edit a task from Home and change its name. The new name shows straight away.
 
+### Installable app (Stage 6)
+The service worker is only in builds: run `npm run build`, then `npm run preview`, and open
+the address it prints. To try it on a phone, run `npm run preview -- --host` and open the
+network address on the phone (installing needs https or localhost, so on a phone this works
+best once the app is deployed).
+1. **Chrome or Edge on a computer:** sign in, then open Settings. "The app" section shows
+   **Install Taskmaster**. Press it and confirm: Taskmaster opens in its own window with the
+   sticky-note icon, and the Install row is gone from Settings.
+2. **Android (Chrome):** the same from Settings, or ⋮ → **Add to Home screen**. The icon on the
+   home screen is the sticky note, filling the phone's icon shape.
+3. **iPhone (Safari):** there's no Install row. Share → **Add to Home Screen**; the icon is the
+   sticky note, and the app opens full screen.
+4. **Without a connection:** open the app once, then turn on airplane mode (or tick Offline in
+   the browser's dev tools, Network tab) and open or reload it. It opens straight away, with
+   the "Your tasks didn't load." card on Home. Turn the connection back on: the chores
+   appear by themselves.
+5. **Updates:** after a new build, the app still opens the old version once, then the new one
+   the next time it's opened.
+
+### Reading offline (Stage 6b, part 1)
+1. Open the app and look around (Home, a chores tab, a shopping list) so the copy is saved.
+2. Turn off the connection (airplane mode, or Offline in the browser's dev tools, Network
+   tab). A grey **OFFLINE** tape appears across the bottom of the top bar.
+3. Go to other pages, other chores tabs, the calendar and a shopping list: everything shows
+   as it was.
+4. Tick a task off: it's crossed off straight away and the tape says "OFFLINE · 1 TO SYNC"
+   (more in "Changing things offline" below).
+5. Turn the connection back on: the tape comes off.
+6. With the installed app or `npm run preview`: close it, go offline, and open it again. It
+   opens with your chores and the tape. To check opening after the sign-in has run out,
+   leave it closed for over an hour first.
+7. Change something on another device while this one is open: it shows here within a second
+   or two, as before.
+8. Sign out, then sign in again: the app loads everything afresh (the copy was deleted).
+
+### Changing things offline (Stage 6b, part 2)
+1. Run migration 0008 first.
+2. Open a chores tab, then go offline. Tick a task off: it's stamped DONE and moves to
+   Completed straight away, and the tape says **OFFLINE · 1 TO SYNC**. Home and the
+   calendar show it done too.
+3. Still offline: press **Undo** in the message, edit a task, add a step, add a task, add and
+   tick off shopping list items. Each shows at once, and the count on the tape goes up.
+4. Close the app (or reload the installed app / `npm run preview`) while offline: everything
+   is still as you left it.
+5. Go online: the tape says **SYNCING** for a moment, then comes off. On another device (or
+   after a reload), all the changes are there.
+6. Offline, tick a task off; on another device, delete that task; then go online. A "Couldn't
+   save" message says the change wasn't saved because the task no longer exists.
+7. Offline with changes waiting, sign out from Settings: it asks first. Cancel, go online,
+   wait for the tape to come off, then signing out doesn't ask.
+8. Online, in the browser's dev tools (Network tab), block requests to your Supabase project
+   (right-click a request → Block request domain), but stay online. Tick a task off: no error,
+   it's crossed off, and the tape says **1 TO SYNC**. Unblock it: within a few minutes the
+   tape comes off and the change is saved.
+
+### Accounts (Stage 7a)
+Set up Supabase first (README step 4). Use an address that can get email: with Supabase's
+built-in email, one belonging to a member of your Supabase team.
+1. Signed out, press **Create an account**. Try a 5-character password: "Use at least 8
+   characters." Then a longer one: "Check your email" shows the address.
+2. Before opening the email, sign in with that address: "Confirm your email first…". Press
+   **Send it again**: "Check your email" again, and a second email arrives.
+3. Open the link in the email: the app opens signed in, with Groceries, Laundry and Cleaning.
+4. Sign out, press **Create an account** with the same email: "There's already an account
+   with this email." **Sign in instead** goes back with the email filled in.
+5. **Forgot password?**: enter the email, **Send link**, open the link in the email. "Choose a
+   new password" shows the address; save a new one and the app opens. Sign out and sign in
+   with the new password.
+6. Open the same reset link again: "That link has run out". Enter the email and **Send new
+   link**: another reset email arrives.
+
+### Continue with Google (Stage 7b)
+Set up Google and Supabase first (README step 4).
+1. Signed out, press **Continue with Google**, pick a Google account: the app opens signed
+   in. With a Google account that's new to Taskmaster, it starts with Groceries, Laundry and
+   Cleaning.
+2. Sign out. Press **Continue with Google** again and cancel on Google's page: back on the
+   sign-in note with "Couldn't sign in with Google…".
+3. With a Google account whose address already has an email account: Continue with Google
+   opens that account's chores. Signing in with the email and password still works.
+4. Offline (airplane mode), press it: it says you're offline and stays on the page.
+
+### Change password and delete account (Stage 7c)
+Run migration 0009 first. Use an account you don't mind losing for step 4.
+1. Settings → **change password**. A wrong current password: "That's not your current
+   password." The right one and a new one: "Password changed." Sign out, and sign in with
+   the new password.
+2. With an account made with Google: Settings says **set a password**. Set one, sign out,
+   and sign in with the email and that password (Continue with Google still works too).
+3. Offline, try both: each says you're offline.
+4. **delete account…**: the red sticker does nothing until DELETE is typed. Delete: the
+   sign-in page shows, signing in with that account says "Wrong email or password", and in
+   Supabase (Authentication → Users, and the tables) it's gone with all its data.
+
+### Top bar hovers
+1. With a mouse, hover over the cog (or "Settings" on a wide window) in the top bar: the cog
+   turns by one tooth, with nothing highlighted behind it, and turns back when you move away.
+2. On a wide window, hover over **Theme**: the bottom of its little note lifts toward you and
+   drops back, once each time the pointer arrives.
+3. Turn Animations off in Settings and hover again: the cog and the note stay still.
+
 ### Sync between devices
 1. Open the app in two browsers (or on a phone and a computer) signed in as the same user.
 2. Add, complete or un-complete a task in one. The other updates within a second or two.
@@ -1155,5 +1455,8 @@ window as well as a full-width one.
 2. The task is back in the main list at its next due date, and colors have moved on by a day.
 
 ## Known limitations
-- You need an internet connection to load or change tasks.
-- If the same task is edited on two devices at once, the last save wins.
+- The app works without an internet connection, and saves changes once it's back. The first
+  sign-in on a device needs one.
+- iPhones can't install it from the Settings page: use Safari's Share → Add to Home Screen.
+- If the same task is edited on two devices at once, the last save wins. A change made
+  offline counts as saved when it's sent, once the device is back online.

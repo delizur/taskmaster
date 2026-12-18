@@ -1,4 +1,4 @@
-import { expect, test } from './support';
+import { expect, test, testAccount } from './support';
 
 // Settings: a page of its own, reached from the top bar, with settings kept on this device.
 
@@ -93,4 +93,70 @@ test('Bought today can clear 12 or 24 hours after something is ticked off', asyn
   await expect(page.getByRole('heading', { name: list.name })).toBeVisible();
   await expect(page.getByLabel(`Add to ${list.name}`)).toBeVisible();
   await expect(receipt).toBeHidden();
+});
+
+test('change password checks the current one first', async ({ page }) => {
+  const { password } = testAccount();
+  // saving is faked (answered with the account as it is), so the test account keeps its password
+  const saved: Record<string, unknown>[] = [];
+  await page.route('**/auth/v1/user**', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    saved.push(route.request().postDataJSON());
+    const current = await route.fetch({ method: 'GET' });
+    await route.fulfill({ response: current });
+  });
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'change password' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Change password' });
+
+  await dialog.getByLabel('Current password').fill('not the password');
+  await dialog.getByLabel('New password').fill('a new password');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('That’s not your current password.');
+  await expect(dialog.getByLabel('Current password')).toHaveAttribute('aria-invalid', 'true');
+  expect(saved).toHaveLength(0);
+
+  await dialog.getByLabel('Current password').fill(password);
+  await dialog.getByLabel('New password').fill('short');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Use at least 8 characters.');
+
+  await dialog.getByLabel('New password').fill('a new password');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('Password changed.');
+  expect(saved[0]).toMatchObject({ password: 'a new password' });
+});
+
+test('delete account only goes once DELETE is typed, then signs out', async ({ page, context }) => {
+  // deleting is faked, so the test account stays
+  const deleted: string[] = [];
+  await page.route('**/rpc/delete_my_account', async (route) => {
+    deleted.push(route.request().method());
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'delete account…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+  await expect(dialog).toContainText('Can’t be undone');
+  const remove = dialog.getByRole('button', { name: 'Delete account' });
+
+  // not yet: pressing it does nothing (force: Playwright won't press a button marked disabled)
+  await expect(remove).toHaveAttribute('aria-disabled', 'true');
+  await remove.click({ force: true });
+  await dialog.getByLabel('Type DELETE to confirm').fill('delet');
+  await remove.click({ force: true });
+  expect(deleted).toHaveLength(0);
+
+  // offline: says so
+  await dialog.getByLabel('Type DELETE to confirm').fill('delete');
+  await expect(remove).toHaveAttribute('aria-disabled', 'false');
+  await context.setOffline(true);
+  await remove.click();
+  await expect(dialog.getByRole('alert')).toHaveText('You’re offline. Connect to the internet to delete your account.');
+  await context.setOffline(false);
+
+  await remove.click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  expect(deleted).toEqual(['POST']);
 });

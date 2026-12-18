@@ -155,3 +155,182 @@
   font-size: 13px;
   white-space: nowrap;
 }
+
+.fieldMessage {
+  margin-top: 6px;
+}
+
+.hint {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+/* a paragraph on the note */
+.body {
+  margin: 4px 0 0;
+  color: var(--text-on-note);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* the heading with the envelope beside it */
+.headingRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.envelope {
+  flex: none;
+  margin-top: -6px;
+  rotate: 6deg;
+}
+
+/* a handwritten link at the left, the sticker at the right */
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.actions .submit {
+  margin-top: 0;
+}
+
+/* "Nothing yet? Check spam, or send it again" */
+.resend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* A handwritten link (it's a button: it changes what's on the note). 44px tap area. */
+.link {
+  min-height: 44px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover:not(:disabled) {
+  color: color-mix(in srgb, var(--ink) 80%, black);
+}
+
+.link:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* inside a red message: the message's own size, no extra height */
+.inlineLink {
+  min-height: 0;
+  font-size: inherit;
+}
+
+/* on the paper under the note */
+.below {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 28px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* "Continue with Google": a white sticker across the note, with Google's G and printed
+   (not handwritten) words, as Google's sign-in guidelines ask */
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 16px;
+  border: 2px solid var(--text);
+  background: var(--card);
+  box-shadow: 3px 3px 0 var(--text);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  rotate: -0.6deg;
+  cursor: pointer;
+  transition:
+    translate 80ms ease,
+    box-shadow 80ms ease;
+}
+
+:global([data-motion='off']) .google {
+  transition: none;
+}
+
+.google:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--note) 25%, white);
+}
+
+.google:active:not(:disabled) {
+  translate: 2px 2px;
+  box-shadow: 1px 1px 0 var(--text);
+}
+
+.google:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.googleG {
+  flex: none;
+}
+
+/* a pencil line with a handwritten "or" in the middle */
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.or svg {
+  flex: 1;
+  height: 6px;
+}
+
+.or path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+/* small, at the bottom of the page */
+.privacy {
+  display: block;
+  width: fit-content;
+  margin: 40px auto 0;
+  padding: 12px 8px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}

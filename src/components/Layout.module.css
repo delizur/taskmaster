@@ -87,7 +87,7 @@
 }
 
 /* Settings: a hand-drawn cog (and "Settings" on wider screens), with the same small sticky
-   note behind it as the nav links while on the page */
+   note behind it as the nav links while on the page (on desktop). Hovering turns the cog. */
 .settings {
   position: relative;
   display: flex;
@@ -112,15 +112,25 @@
   opacity: 0;
 }
 
-.settings:hover:not(.active)::before {
-  opacity: 1;
-  background: color-mix(in srgb, var(--note) 45%, var(--paper));
-  box-shadow: none;
-}
-
 .cog {
   width: 24px;
   height: 24px;
+  rotate: -8deg;
+  transition: rotate 450ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+/* Hover: the cog turns by one tooth (no highlight), and back when the pointer leaves */
+@media (hover: hover) {
+  .settings:hover .cog {
+    rotate: 37deg;
+  }
+}
+
+:global([data-motion='off']) .cog {
+  transition: none;
+}
+
+:global([data-motion='off']) .settings:hover .cog {
   rotate: -8deg;
 }
 
@@ -204,7 +214,17 @@
   .cog {
     width: 18px;
     height: 18px;
-    rotate: none;
+    rotate: 0deg;
+  }
+
+  @media (hover: hover) {
+    .settings:hover .cog {
+      rotate: 45deg;
+    }
+  }
+
+  :global([data-motion='off']) .settings:hover .cog {
+    rotate: 0deg;
   }
 
   .cog path {

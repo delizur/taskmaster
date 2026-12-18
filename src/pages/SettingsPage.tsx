@@ -1,21 +1,47 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { DeleteAccountDialog, PasswordDialog } from '../auth/AccountDialogs';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { HandPicks } from '../components/HandPicks';
 import { TICK_PATH } from '../components/handDrawn';
 import { THEMES } from '../domain/themes';
 import { useBoughtClears, useMotion, useWeekStart } from '../hooks/useDeviceSettings';
+import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { useSyncStatus } from '../hooks/useSyncStatus';
 import { useTheme } from '../hooks/useTheme';
+import { useToast } from '../toast/ToastContext';
 import styles from './SettingsPage.module.css';
 
 /**
  * Settings, all kept on this device and applied straight away (no Save button). Laid out on
- * the paper's lines, which scroll with this page so every row stays on one. Things that
- * aren't built yet (installing the app, changing the password, deleting the account) are
- * left off until they are. See "Settings page" in DESIGN.md.
+ * the paper's lines, which scroll with this page so every row stays on one. Install shows only
+ * where the browser offers installing. Things that aren't built yet (changing the password,
+ * deleting the account) are left off until they are. See "Settings page" in DESIGN.md.
  */
-export function SettingsPage({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+export function SettingsPage({
+  email,
+  hasPassword,
+  onSignOut,
+  onChangePassword,
+  onDeleteAccount,
+}: {
+  email: string;
+  /** False for an account made with Google that has no password yet: it offers to set one. */
+  hasPassword: boolean;
+  onSignOut: () => void;
+  /** `current` is null when setting a first password. Throws an AccountError if it can't. */
+  onChangePassword: (current: string | null, next: string) => Promise<void>;
+  /** Deletes the account and signs out. Throws an AccountError if it can't. */
+  onDeleteAccount: () => Promise<void>;
+}) {
   const [motion, setMotion] = useMotion();
   const [weekStart, setWeekStart] = useWeekStart();
   const [clears, setClears] = useBoughtClears();
+  const install = useInstallPrompt();
+  const { waiting } = useSyncStatus();
+  // signing out deletes changes made offline that haven't been sent: ask first
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [dialog, setDialog] = useState<'password' | 'delete' | null>(null);
+  const showToast = useToast();
 
   // the lines scroll with this page (see index.css)
   useEffect(() => {
@@ -77,17 +103,72 @@ export function SettingsPage({ email, onSignOut }: { email: string; onSignOut: (
         </Setting>
       </Section>
 
+      {install && (
+        <Section title="The app">
+          <div className={styles.stickerBlock}>
+            <button type="button" className={`button sticker ${styles.whiteSticker}`} onClick={install}>
+              Install Taskmaster
+            </button>
+          </div>
+          <p className={`${styles.line} ${styles.hint} ${styles.stickerHint}`}>Adds Taskmaster to your home screen.</p>
+        </Section>
+      )}
+
       <Section title="Account">
         <div className={styles.setting}>
           <p className={`${styles.line} ${styles.label}`}>Email</p>
           <p className={`${styles.line} ${styles.email}`}>{email}</p>
         </div>
-        <div className={styles.stickerBlock}>
-          <button type="button" className={`button sticker ${styles.whiteSticker}`} onClick={onSignOut}>
+        <Setting
+          label="Password"
+          hint={hasPassword ? undefined : 'You sign in with Google. A password lets you use your email too.'}
+        >
+          <p className={styles.line}>
+            <button type="button" className={styles.handLink} onClick={() => setDialog('password')}>
+              {hasPassword ? 'change password' : 'set a password'}
+            </button>
+          </p>
+        </Setting>
+        <div className={`${styles.stickerBlock} ${styles.accountActions}`}>
+          <button
+            type="button"
+            className={`button sticker ${styles.whiteSticker}`}
+            onClick={() => (waiting > 0 ? setConfirmSignOut(true) : onSignOut())}
+          >
             Sign out
+          </button>
+          <button type="button" className={`${styles.handLink} ${styles.danger}`} onClick={() => setDialog('delete')}>
+            delete account…
           </button>
         </div>
       </Section>
+
+      {dialog === 'password' && (
+        <PasswordDialog
+          hasPassword={hasPassword}
+          onSave={async (current, next) => {
+            await onChangePassword(current, next);
+            showToast({ message: hasPassword ? 'Password changed.' : 'Password set.' });
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'delete' && <DeleteAccountDialog onDelete={onDeleteAccount} onClose={() => setDialog(null)} />}
+
+      {confirmSignOut && (
+        <ConfirmDialog
+          title="Sign out without saving?"
+          confirmLabel="Sign out anyway"
+          onConfirm={async () => onSignOut()}
+          onClose={() => setConfirmSignOut(false)}
+        >
+          <p>
+            {waiting === 1 ? '1 change' : `${waiting} changes`} made offline {waiting === 1 ? 'hasn’t' : 'haven’t'} been
+            saved yet. Signing out deletes {waiting === 1 ? 'it' : 'them'} from this device. To keep{' '}
+            {waiting === 1 ? 'it' : 'them'}, go online first and wait until the tape on the top bar comes off.
+          </p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
